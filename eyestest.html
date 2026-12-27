@@ -2,363 +2,2565 @@
 <html lang="zh-TW">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="description" content="標準對數視力表互動魔術工具，支援隔空遮擋感應、翻轉偵測、藍牙遙控與自訂表演流程。">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <title>標準對數視力表</title>
-    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 7'%3E%3Crect width='7' height='7' rx='1.2' fill='%23ffffff'/%3E%3Cpath d='M1 1h5v1H2v1h4v1H2v1h4v1H1z' fill='%230b0c0e'/%3E%3C/svg%3E">
     <style>
-        body {
+        :root {
+            --bg-stage: #ffffff;
+            --ink: #0b0c0e;
+            --ink-muted: #525866;
+            --surface: #ffffff;
+            --surface-soft: #f5f6f8;
+            --border: #e4e7ec;
+            --primary: #1a56db;
+            --primary-hover: #1444b3;
+            --primary-soft: #eff4ff;
+            --danger: #dc2626;
+            --danger-soft: #fef2f2;
+            --warning: #b45309;
+            --warning-soft: #fef3c7;
+            --success: #059669;
+            --success-soft: #ecfdf5;
+            --radius-lg: 20px;
+            --radius-md: 14px;
+            --radius-sm: 10px;
+            --chart-transition: 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            height: 100dvh;
+            overflow: hidden;
+            background-color: var(--bg-stage);
+            color: var(--ink);
+            font-family: "Noto Sans TC", "PingFang TC", "Hiragino Sans GB", "Microsoft JhengHei", -apple-system, BlinkMacSystemFont, sans-serif;
             user-select: none;
             -webkit-user-select: none;
-            overflow: hidden;
+            -webkit-touch-callout: none;
             touch-action: manipulation;
-            background-color: #ffffff;
         }
-        /* 視力表專用字體：厚重、方正、無襯線 */
-        .chart-font {
-            font-family: "Arial Black", "Helvetica Neue", Arial, sans-serif;
+
+        body.instant-mode {
+            --chart-transition: 0s;
+        }
+
+        /* ===== 表演主舞台（逼真視力表） ===== */
+        .stage {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding-top: max(18px, env(safe-area-inset-top));
+            padding-bottom: max(14px, env(safe-area-inset-bottom));
+            padding-left: env(safe-area-inset-left);
+            padding-right: env(safe-area-inset-right);
+            overflow: hidden;
+            background: var(--bg-stage);
+        }
+
+        .chart-header {
+            width: 100%;
+            max-width: 720px;
+            text-align: center;
+            z-index: 50;
+            flex-shrink: 0;
+            padding: 6px 16px 0;
+            transform-origin: top center;
+            transition: transform var(--chart-transition), filter var(--chart-transition), opacity var(--chart-transition);
+        }
+
+        #main-title {
+            margin: 0 0 8px;
+            font-size: clamp(22px, 6.2vmin, 38px);
+            font-weight: 900;
+            letter-spacing: 0.28em;
+            padding-left: 0.28em;
+            color: var(--ink);
+            cursor: pointer;
+            line-height: 1.2;
+            display: inline-block;
+            transition: opacity 0.15s ease, color var(--chart-transition);
+        }
+
+        #main-title.pressing {
+            opacity: 0.55;
+        }
+
+        .title-rule {
+            width: 90%;
+            max-width: 560px;
+            margin: 0 auto 6px;
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+        }
+
+        .title-rule-main {
+            height: 4px;
+            background: var(--ink);
+            width: 100%;
+            transition: background var(--chart-transition);
+        }
+
+        .title-rule-sub {
+            height: 1.5px;
+            background: var(--ink);
+            width: 100%;
+            opacity: 0.85;
+            transition: background var(--chart-transition);
+        }
+
+        .chart-viewport {
+            width: 100%;
+            flex: 1 1 auto;
+            min-height: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            overflow: hidden;
+            padding: 4px 12px 8px;
+        }
+
+        #chart-container {
+            width: 100%;
+            max-width: 680px;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-evenly;
+            pointer-events: none;
+            transform-origin: center 22%;
+            transition: transform var(--chart-transition), filter var(--chart-transition), opacity var(--chart-transition);
+            will-change: transform, filter;
+        }
+
+        .chart-row {
+            position: relative;
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .row-acuity {
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+            font-size: clamp(9px, 2.2vmin, 13px);
+            font-weight: 700;
+            color: #4b5563;
+            letter-spacing: 0.02em;
+            opacity: 0.72;
+            transition: opacity 0.2s ease, color var(--chart-transition);
+        }
+
+        .row-acuity-left { left: 4%; }
+        .row-acuity-right { right: 4%; }
+
+        body.hide-acuity .row-acuity {
+            display: none;
+        }
+
+        .row-items {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .e-cell {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .e-glyph {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            height: 100%;
+            color: var(--ink);
+            transform-origin: center center;
+            transition: transform var(--chart-transition), opacity var(--chart-transition), filter var(--chart-transition), color var(--chart-transition);
+            will-change: transform;
+        }
+
+        .e-glyph svg {
+            width: 100%;
+            height: 100%;
+            display: block;
+            overflow: visible;
+        }
+
+        .e-text-char {
+            font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", "Heiti TC", sans-serif;
+            font-weight: 900;
+            line-height: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            height: 100%;
+            white-space: nowrap;
+            text-align: center;
+            letter-spacing: 0.02em;
+        }
+
+        /* ===== 視覺特效樣式 ===== */
+        .fx-blur-light {
+            filter: blur(4.8px) contrast(0.92);
+            opacity: 0.84;
+        }
+
+        .fx-blur-heavy {
+            filter: blur(14px) contrast(0.85);
+            opacity: 0.66;
+        }
+
+        .fx-astigmatism {
+            filter:
+                drop-shadow(9px 5px 1.2px rgba(11, 12, 14, 0.34))
+                drop-shadow(-5px -3px 1px rgba(11, 12, 14, 0.16));
+        }
+
+        .fx-astigmatism .row-items {
+            transform: skewX(-6deg) scale(1.03);
+        }
+
+        .fx-zoom-huge {
+            transform: scale(2.35) translateY(6%);
+        }
+
+        .fx-header-zoom {
+            transform: scale(1.22) translateY(-10%);
+            opacity: 0.45;
+        }
+
+        .fx-shrink-tiny {
+            transform: scale(0.32) translateY(-10%);
+        }
+
+        /* 炫彩模式 */
+        @keyframes rainbow-shift {
+            0% { filter: hue-rotate(0deg) saturate(1.15); }
+            100% { filter: hue-rotate(360deg) saturate(1.15); }
+        }
+
+        .rainbow-active #main-title {
+            background: linear-gradient(90deg, #ff1744, #ff9100, #00c853, #2979ff, #d500f9);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            animation: rainbow-shift 5s linear infinite;
+        }
+
+        .rainbow-active .title-rule-main,
+        .rainbow-active .title-rule-sub {
+            background: linear-gradient(90deg, #ff1744, #ff9100, #00c853, #2979ff, #d500f9);
+            animation: rainbow-shift 5s linear infinite;
+        }
+
+        .rainbow-active .e-glyph svg path {
+            fill: url(#rainbow-grad);
+        }
+
+        .rainbow-active .e-glyph {
+            animation: rainbow-shift 5s linear infinite;
+        }
+
+        .rainbow-active .e-text-char {
+            background: linear-gradient(135deg, #ff1744, #ff9100, #00c853, #2979ff, #d500f9);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+
+        .rainbow-active .row-acuity {
+            color: #7c3aed;
+        }
+
+        /* ===== 隱蔽觸控區 ===== */
+        .secret-zone {
+            position: fixed;
+            top: 0;
+            height: 100%;
+            z-index: 40;
+            background: transparent;
+        }
+
+        #secret-zone-left { left: 0; width: 30%; }
+        #secret-zone-right { right: 0; width: 70%; }
+        .hidden { display: none !important; }
+
+        /* ===== 超隱蔽進度微點（僅魔術師可見） ===== */
+        #stealth-indicator {
+            position: fixed;
+            bottom: max(6px, env(safe-area-inset-bottom));
+            right: 8px;
+            display: flex;
+            align-items: center;
+            gap: 3px;
+            z-index: 45;
+            pointer-events: none;
+            opacity: 0.22;
+        }
+
+        .stealth-dot {
+            width: 3px;
+            height: 3px;
+            border-radius: 99px;
+            background: #9ca3af;
+        }
+
+        .stealth-dot.active {
+            background: #111827;
+            width: 6px;
+        }
+
+        .stealth-sensor-dot {
+            width: 4px;
+            height: 4px;
+            border-radius: 50%;
+            background: #10b981;
+            margin-left: 3px;
+        }
+
+        .stealth-sensor-dot.triggered {
+            background: #f59e0b;
+            transform: scale(1.6);
+        }
+
+        /* 首次提示條（極淡，自動淡出） */
+        #first-hint {
+            position: fixed;
+            bottom: max(18px, env(safe-area-inset-bottom));
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(17, 24, 39, 0.84);
+            color: #ffffff;
+            padding: 8px 16px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 600;
+            letter-spacing: 0.03em;
+            z-index: 55;
+            white-space: nowrap;
+            box-shadow: 0 6px 20px rgba(0,0,0,0.18);
+            transition: opacity 0.45s ease, transform 0.45s ease;
+            pointer-events: none;
+        }
+
+        #first-hint.fade-out {
+            opacity: 0;
+            transform: translateX(-50%) translateY(8px);
+        }
+
+        /* 隱藏相機串流元素（保持在視窗內極低透明度，避免 iOS Safari 節流或回傳全黑影格） */
+        #sensor-video {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 16px;
+            height: 12px;
+            opacity: 0.01;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        /* ===== 表演配置後台（底部彈出面板） ===== */
+        #panel-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.35);
+            backdrop-filter: blur(3px);
+            -webkit-backdrop-filter: blur(3px);
+            z-index: 58;
+        }
+
+        #control-panel {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            max-width: 640px;
+            margin: 0 auto;
+            background: var(--surface);
+            border-top-left-radius: 28px;
+            border-top-right-radius: 28px;
+            box-shadow: 0 -14px 48px rgba(15, 23, 42, 0.22);
+            z-index: 60;
+            max-height: 88dvh;
+            display: flex;
+            flex-direction: column;
+            padding-bottom: max(12px, env(safe-area-inset-bottom));
+            border-top: 1px solid var(--border);
+            overflow: hidden;
+        }
+
+        .panel-handle {
+            width: 40px;
+            height: 4px;
+            border-radius: 99px;
+            background: #d1d5db;
+            margin: 10px auto 4px;
+            flex-shrink: 0;
+        }
+
+        .panel-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 20px 12px;
+            gap: 12px;
+            flex-shrink: 0;
+        }
+
+        .panel-title-wrap h2 {
+            margin: 0;
+            font-size: 18px;
+            font-weight: 800;
+            color: var(--ink);
+            letter-spacing: 0.02em;
+        }
+
+        .panel-subtitle {
+            font-size: 11px;
+            color: var(--ink-muted);
+            margin-top: 2px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .status-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: #9ca3af;
+            display: inline-block;
+        }
+
+        .status-dot.active {
+            background: var(--success);
+            box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.16);
+        }
+
+        .btn-primary {
+            background: var(--primary);
+            color: #ffffff;
+            border: none;
+            border-radius: 999px;
+            padding: 10px 20px;
+            font-size: 14px;
+            font-weight: 800;
+            cursor: pointer;
+            box-shadow: 0 6px 16px rgba(26, 86, 219, 0.28);
+            transition: transform 0.12s ease, background 0.15s ease;
+            white-space: nowrap;
+        }
+
+        .btn-primary:active {
+            transform: scale(0.96);
+            background: var(--primary-hover);
+        }
+
+        /* 分頁切換 */
+        .panel-tabs {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 6px;
+            margin: 0 20px 12px;
+            padding: 4px;
+            background: var(--surface-soft);
+            border-radius: 14px;
+            flex-shrink: 0;
+        }
+
+        .tab-btn {
+            border: none;
+            background: transparent;
+            color: var(--ink-muted);
+            font-size: 13px;
+            font-weight: 700;
+            padding: 8px 6px;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        .tab-btn.active {
+            background: #ffffff;
+            color: var(--ink);
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+        }
+
+        .panel-body {
+            flex: 1 1 auto;
+            overflow-y: auto;
+            padding: 0 20px 8px;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .tab-pane { display: none; }
+        .tab-pane.active { display: block; }
+
+        /* 流程區 */
+        .card-box {
+            background: var(--surface-soft);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
+            padding: 12px 14px;
+            margin-bottom: 14px;
+        }
+
+        .card-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 10px;
+            gap: 8px;
+        }
+
+        .card-label {
+            font-size: 12px;
+            font-weight: 800;
+            color: #374151;
+            letter-spacing: 0.03em;
+        }
+
+        .mini-actions {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-shrink: 0;
+        }
+
+        .link-btn {
+            background: none;
+            border: none;
+            font-size: 11px;
+            font-weight: 700;
+            cursor: pointer;
+            padding: 4px 8px;
+            border-radius: 6px;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+
+        .link-btn.blue { color: var(--primary); background: var(--primary-soft); }
+        .link-btn.red { color: var(--danger); background: var(--danger-soft); }
+        .link-btn.gray { color: #4b5563; background: #e5e7eb; }
+
+        #sequence-display {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 7px;
+            min-height: 42px;
+            max-height: 132px;
+            overflow-y: auto;
+            align-items: center;
+        }
+
+        .seq-empty {
+            font-size: 12px;
+            color: #9ca3af;
+            padding: 6px 2px;
+        }
+
+        .seq-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 6px 8px 6px 10px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 700;
+            background: #ffffff;
+            color: var(--ink);
+            border: 1px solid #d1d5db;
+            cursor: pointer;
+            transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+        }
+
+        .seq-chip.current {
+            background: var(--primary);
+            color: #ffffff;
+            border-color: var(--primary);
+        }
+
+        .seq-chip.editing {
+            background: var(--warning-soft);
+            color: var(--warning);
+            border-color: #f59e0b;
+            box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.22);
+        }
+
+        .seq-num {
+            opacity: 0.55;
+            font-size: 11px;
+        }
+
+        .seq-del {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            border: none;
+            background: rgba(0, 0, 0, 0.08);
+            color: inherit;
+            font-size: 13px;
+            line-height: 1;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            padding: 0;
+        }
+
+        .seq-chip.current .seq-del {
+            background: rgba(255, 255, 255, 0.22);
+        }
+
+        .edit-toolbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px dashed #d1d5db;
+            font-size: 12px;
+            color: var(--warning);
+            font-weight: 700;
+        }
+
+        .edit-move-group {
+            display: flex;
+            gap: 6px;
+        }
+
+        .section-hint {
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--ink-muted);
+            margin: 0 0 10px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .section-hint.editing {
+            color: var(--warning);
+            background: var(--warning-soft);
+            padding: 6px 10px;
+            border-radius: 8px;
+        }
+
+        /* 效果按鈕格 */
+        .effect-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+
+        @media (min-width: 480px) {
+            .effect-grid {
+                grid-template-columns: repeat(4, 1fr);
+            }
+        }
+
+        .pool-btn {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 3px;
+            padding: 11px 6px;
+            border-radius: 13px;
+            border: 1px solid var(--border);
+            background: #ffffff;
+            color: var(--ink);
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease;
+        }
+
+        .pool-btn:active {
+            transform: scale(0.95);
+            background: var(--surface-soft);
+        }
+
+        .pool-btn .pool-icon {
+            font-size: 15px;
+            line-height: 1;
             font-weight: 900;
         }
-        /* 極致炫彩樣式 */
-        .rainbow-target {
-            background-image: linear-gradient(to right, #ff0000, #ff9900, #33cc33, #3399ff, #9900cc);
-            -webkit-background-clip: text;
-            color: transparent !important;
-            text-shadow: 0px 0px 10px rgba(0, 0, 0, 0.1);
-        }
-        .rainbow-chart {
-            background-image: linear-gradient(to bottom right, #ff0080, #ff8c00, #40e0d0, #ba55d3);
-            -webkit-background-clip: text;
-            color: transparent !important;
-        }
-        .rainbow-header {
-            background-image: linear-gradient(to right, #ff0080, #ba55d3);
-            -webkit-background-clip: text;
-            color: transparent !important;
-        }
-        .rainbow-line {
-            background: linear-gradient(to right, #ff0080, #ba55d3) !important;
+
+        .pool-btn.fx-btn-rainbow {
+            background: linear-gradient(135deg, #2563eb, #ec4899, #f59e0b);
+            color: #ffffff;
+            border: none;
         }
 
-        /* 編輯模式動畫 */
-        @keyframes pulse-border {
-            0% { box-shadow: 0 0 0 0 rgba(234, 179, 8, 0.7); }
-            70% { box-shadow: 0 0 0 4px rgba(234, 179, 8, 0); }
-            100% { box-shadow: 0 0 0 0 rgba(234, 179, 8, 0); }
-        }
-        .editing-mode {
-            animation: pulse-border 1.5s infinite;
-            border-color: #eab308 !important;
-            background-color: #fef08a !important;
-            color: #854d0e !important;
+        /* 自訂文字輸入列 */
+        .custom-text-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: var(--surface-soft);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 8px 12px;
+            margin-bottom: 10px;
         }
 
-        #main-title:active { opacity: 0.6; }
-        
-        #save-indicator {
-            position: fixed; top: 10px; left: 50%; transform: translateX(-50%);
-            padding: 4px 12px; background: rgba(0,0,0,0.5); color: white;
-            font-size: 10px; border-radius: 99px; display: none; z-index: 100;
+        .custom-text-row label {
+            font-size: 12px;
+            font-weight: 700;
+            color: #374151;
+            white-space: nowrap;
+        }
+
+        .custom-text-row input {
+            flex: 1;
+            min-width: 0;
+            border: 1px solid #d1d5db;
+            border-radius: 8px;
+            padding: 6px 10px;
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--ink);
+            background: #ffffff;
+            user-select: text;
+            -webkit-user-select: text;
+        }
+
+        /* ===== 感應器與設定控制列 ===== */
+        .info-banner {
+            background: var(--primary-soft);
+            border: 1px solid #dbeafe;
+            border-radius: var(--radius-md);
+            padding: 11px 13px;
+            font-size: 12px;
+            line-height: 1.55;
+            color: #1e40af;
+            margin-bottom: 12px;
+        }
+
+        .setting-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 11px 0;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .setting-row:last-child {
+            border-bottom: none;
+            padding-bottom: 2px;
+        }
+
+        .setting-row:first-child {
+            padding-top: 2px;
+        }
+
+        .setting-meta {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .setting-title {
+            font-size: 13px;
+            font-weight: 800;
+            color: var(--ink);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .badge {
+            font-size: 10px;
+            font-weight: 800;
+            padding: 2px 7px;
+            border-radius: 99px;
+        }
+
+        .badge.green { background: var(--success-soft); color: var(--success); }
+        .badge.gray { background: #e5e7eb; color: #4b5563; }
+        .badge.amber { background: var(--warning-soft); color: var(--warning); }
+
+        .setting-desc {
+            font-size: 11px;
+            color: var(--ink-muted);
+            margin-top: 2px;
+            line-height: 1.45;
+        }
+
+        /* 現代開關 Toggle */
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 46px;
+            height: 26px;
+            flex-shrink: 0;
+        }
+
+        .switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .slider-track {
+            position: absolute;
+            inset: 0;
+            background: #d1d5db;
+            border-radius: 999px;
+            transition: background 0.2s ease;
+            cursor: pointer;
+        }
+
+        .slider-track::before {
+            content: "";
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            left: 3px;
+            top: 3px;
+            border-radius: 50%;
+            background: #ffffff;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.18);
+            transition: transform 0.2s ease;
+        }
+
+        .switch input:checked + .slider-track {
+            background: var(--primary);
+        }
+
+        .switch input:checked + .slider-track::before {
+            transform: translateX(20px);
+        }
+
+        /* 即時光感校正條 */
+        .meter-box {
+            background: #ffffff;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 10px 12px;
+            margin-top: 10px;
+        }
+
+        .meter-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 11px;
+            font-weight: 700;
+            margin-bottom: 7px;
+        }
+
+        .meter-bar-bg {
+            position: relative;
+            height: 10px;
+            border-radius: 99px;
+            background: #e5e7eb;
+            overflow: hidden;
+        }
+
+        .meter-bar-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #10b981, #3b82f6);
+            border-radius: 99px;
+            transition: width 0.08s linear, background 0.15s ease;
+        }
+
+        .meter-bar-fill.covered {
+            background: #f59e0b;
+        }
+
+        .meter-threshold {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            width: 2px;
+            background: #dc2626;
+        }
+
+        .range-row {
+            margin-top: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .range-row-top {
+            display: flex;
+            justify-content: space-between;
+            font-size: 11px;
+            font-weight: 700;
+            color: #374151;
+        }
+
+        .range-row input[type="range"] {
+            width: 100%;
+            accent-color: var(--primary);
+            margin: 0;
+        }
+
+        .segmented {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px;
+            margin-top: 8px;
+        }
+
+        .seg-btn {
+            border: 1px solid var(--border);
+            background: #ffffff;
+            color: #374151;
+            font-size: 12px;
+            font-weight: 700;
+            padding: 8px 6px;
+            border-radius: 10px;
+            cursor: pointer;
+        }
+
+        .seg-btn.active {
+            background: var(--primary-soft);
+            color: var(--primary);
+            border-color: var(--primary);
+        }
+
+        .error-text {
+            margin-top: 8px;
+            font-size: 11px;
+            color: var(--danger);
+            background: var(--danger-soft);
+            padding: 7px 10px;
+            border-radius: 8px;
+            line-height: 1.45;
+        }
+
+        .panel-footer {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 20px 2px;
+            border-top: 1px solid var(--border);
+            flex-shrink: 0;
+        }
+
+        .btn-ghost {
+            border: none;
+            background: transparent;
+            color: var(--ink-muted);
+            font-size: 12px;
+            font-weight: 800;
+            padding: 8px 12px;
+            cursor: pointer;
+            border-radius: 10px;
+        }
+
+        .btn-ghost:active {
+            background: var(--surface-soft);
         }
     </style>
 </head>
-<body class="font-sans min-h-screen flex flex-col items-center relative" id="main-body">
+<body id="main-body">
+    <!-- 隱藏的前鏡頭串流與極小畫布（純本地亮度計算，不錄影不上傳） -->
+    <video id="sensor-video" playsinline webkit-playsinline muted autoplay></video>
+    <canvas id="sensor-canvas" width="16" height="12" class="hidden"></canvas>
 
-    <div id="save-indicator">同步中...</div>
+    <!-- 全域共用 SVG 漸層定義（給炫彩視界用） -->
+    <svg width="0" height="0" style="position:absolute;" aria-hidden="true">
+        <defs>
+            <linearGradient id="rainbow-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#ff1744"/>
+                <stop offset="25%" stop-color="#ff9100"/>
+                <stop offset="50%" stop-color="#00c853"/>
+                <stop offset="75%" stop-color="#2979ff"/>
+                <stop offset="100%" stop-color="#d500f9"/>
+            </linearGradient>
+        </defs>
+    </svg>
 
-    <!-- 頂部標題容器 -->
-    <div id="header-container" class="w-full mt-8 text-center z-50 origin-top transition-all duration-300">
-        <h1 id="main-title" class="text-3xl sm:text-4xl font-black tracking-[0.3em] text-gray-900 mb-2 cursor-pointer">標準對數視力表</h1>
-        <div id="title-line" class="h-[4px] bg-gray-900 w-[90%] mx-auto mb-4"></div>
-    </div>
-
-    <!-- 視力表主體容器：根據圖片比例進行佈局 -->
-    <div id="chart-wrapper" class="w-full flex-grow flex flex-col items-center justify-start pt-10 overflow-hidden relative">
-        <div id="chart-container" class="w-full flex flex-col items-center pointer-events-none origin-top chart-font text-black">
-            <!-- 內容動態生成：1-2-3-4-5-6-7 排列 -->
-        </div>
-    </div>
-
-    <!-- 全區觸控區 -->
-    <div id="secret-zone-left" class="hidden fixed top-0 left-0 w-[30%] h-full z-40 bg-transparent"></div>
-    <div id="secret-zone-right" class="hidden fixed top-0 right-0 w-[70%] h-full z-40 bg-transparent"></div>
-
-    <!-- 配置後台 -->
-    <div id="control-panel" class="hidden fixed bottom-0 left-0 right-0 bg-white shadow-[0_-10px_40px_rgba(0,0,0,0.4)] p-6 rounded-t-[3rem] z-[60] max-w-2xl mx-auto border-t border-gray-100 max-h-[85vh] flex flex-col">
-        
-        <div class="flex justify-between items-center mb-6">
-            <div>
-                <span class="text-xl font-black text-gray-900 block">表演配置後台</span>
-                <span id="sync-status" class="text-[9px] text-gray-400 font-bold tracking-widest uppercase">Local Sync Active</span>
+    <main class="stage" id="stage">
+        <header id="header-container" class="chart-header">
+            <h1 id="main-title" title="長按 1.2 秒進入配置後台">標準對數視力表</h1>
+            <div class="title-rule" aria-hidden="true">
+                <div id="title-line-main" class="title-rule-main"></div>
+                <div id="title-line-sub" class="title-rule-sub"></div>
             </div>
-            <button id="btn-enter-magic" class="bg-blue-600 text-white px-8 py-3 rounded-full font-black shadow-xl active:scale-95 transition-all">
-                確認順序並開始
-            </button>
-        </div>
+        </header>
 
-        <div class="mb-4 bg-blue-50 p-4 rounded-2xl text-[11px] text-blue-700 leading-relaxed border border-blue-100">
-            🔒 <b>長按標題 1.5 秒</b> 回到此後台。設定已自動儲存。
-        </div>
+        <section class="chart-viewport" aria-label="視力表測試區">
+            <div id="chart-container"></div>
+        </section>
+    </main>
 
-        <div class="mb-6 bg-gray-50 p-4 rounded-2xl border border-gray-200">
-            <div class="flex justify-between items-center mb-3">
-                <span class="text-xs font-bold text-gray-600 tracking-wider">觸發流程：</span>
-                <div class="space-x-3">
-                    <button id="btn-clear-seq" class="text-[10px] text-red-500 font-bold uppercase">清空</button>
-                    <button id="btn-default-seq" class="text-[10px] text-blue-500 font-bold uppercase">預設</button>
+    <!-- 隱蔽觸控區（左 30% 上一步、右 70% 下一步） -->
+    <div id="secret-zone-left" class="secret-zone hidden" aria-hidden="true"></div>
+    <div id="secret-zone-right" class="secret-zone hidden" aria-hidden="true"></div>
+
+    <!-- 超隱蔽進度微點 -->
+    <div id="stealth-indicator" class="hidden" aria-hidden="true"></div>
+
+    <!-- 首次開啟極簡提示 -->
+    <div id="first-hint" class="hidden">長按上方「標準對數視力表」1.2 秒進入後台</div>
+
+    <!-- 配置後台遮罩 -->
+    <div id="panel-backdrop" class="hidden"></div>
+
+    <!-- 表演配置後台 -->
+    <aside id="control-panel" class="hidden" role="dialog" aria-label="表演配置後台">
+        <div class="panel-handle" aria-hidden="true"></div>
+
+        <div class="panel-header">
+            <div class="panel-title-wrap">
+                <h2>表演配置後台</h2>
+                <div class="panel-subtitle">
+                    <span id="sensor-status-dot" class="status-dot"></span>
+                    <span id="sensor-status-text">觸控待命・設定自動本機儲存</span>
                 </div>
             </div>
-            <div id="sequence-display" class="flex flex-wrap gap-2 min-h-[50px] items-center overflow-y-auto max-h-40 p-1"></div>
+            <button id="btn-enter-magic" class="btn-primary">開始表演</button>
         </div>
-        
-        <div class="flex-grow overflow-y-auto pr-1">
-            <span id="pool-instruction" class="text-[10px] font-bold text-gray-400 mb-4 block uppercase tracking-widest">點擊加入效果：</span>
-            <div class="grid grid-cols-3 sm:grid-cols-5 gap-3" id="effect-pool">
-                <button data-effect="0" class="pool-btn py-4 text-[11px] font-bold rounded-2xl bg-white border border-gray-200 text-gray-800 shadow-sm active:bg-gray-100">向右</button>
-                <button data-effect="1" class="pool-btn py-4 text-[11px] font-bold rounded-2xl bg-white border border-gray-200 text-gray-800 shadow-sm active:bg-gray-100">轉向下</button>
-                <button data-effect="2" class="pool-btn py-4 text-[11px] font-bold rounded-2xl bg-white border border-gray-200 text-gray-800 shadow-sm active:bg-gray-100">變「上」</button>
-                <button data-effect="3" class="pool-btn py-4 text-[11px] font-bold rounded-2xl bg-white border border-gray-200 text-gray-800 shadow-sm active:bg-gray-100">輕度模糊</button>
-                <button data-effect="4" class="pool-btn py-4 text-[11px] font-bold rounded-2xl bg-white border border-gray-200 text-red-700 shadow-sm active:bg-gray-100">重度模糊</button>
-                <button data-effect="5" class="pool-btn py-4 text-[11px] font-bold rounded-2xl bg-white border border-gray-200 text-gray-800 shadow-sm active:bg-gray-100">清晰恢復</button>
-                <button data-effect="6" class="pool-btn py-4 text-[11px] font-bold rounded-2xl bg-white border border-gray-200 text-gray-800 shadow-sm active:bg-gray-100">散光重影</button>
-                <button data-effect="7" class="pool-btn py-4 text-[11px] font-bold rounded-2xl bg-white border border-gray-200 text-purple-700 shadow-sm active:bg-gray-100">歪七扭八</button>
-                <button data-effect="8" class="pool-btn py-4 text-[11px] font-bold rounded-2xl bg-white border border-gray-200 text-gray-800 shadow-sm active:bg-gray-100">超級放大</button>
-                <button data-effect="9" class="pool-btn py-4 text-[11px] font-bold rounded-2xl bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500 text-white border-none shadow-md active:opacity-80">炫彩視界</button>
+
+        <nav class="panel-tabs" role="tablist">
+            <button class="tab-btn active" data-tab="tab-sequence" role="tab" aria-selected="true">流程編排</button>
+            <button class="tab-btn" data-tab="tab-sensors" role="tab" aria-selected="false">隔空感應</button>
+            <button class="tab-btn" data-tab="tab-settings" role="tab" aria-selected="false">表演設定</button>
+        </nav>
+
+        <div class="panel-body">
+            <!-- Tab 1: 流程編排 -->
+            <div id="tab-sequence" class="tab-pane active">
+                <div class="card-box">
+                    <div class="card-head">
+                        <span class="card-label">觸發流程（點步驟可編輯）</span>
+                        <div class="mini-actions">
+                            <button id="btn-preset-classic" class="link-btn blue">經典</button>
+                            <button id="btn-preset-fun" class="link-btn gray">進階</button>
+                            <button id="btn-clear-seq" class="link-btn red">清空</button>
+                        </div>
+                    </div>
+                    <div id="sequence-display"></div>
+                    <div id="edit-toolbar" class="edit-toolbar hidden">
+                        <span id="edit-step-label">正在編輯第 1 步</span>
+                        <div class="edit-move-group">
+                            <button id="btn-move-left" class="link-btn gray">◀ 左移</button>
+                            <button id="btn-move-right" class="link-btn gray">右移 ▶</button>
+                            <button id="btn-cancel-edit" class="link-btn blue">完成</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="custom-text-row">
+                    <label for="input-custom-text">「自訂文字」效果內容：</label>
+                    <input id="input-custom-text" type="text" maxlength="4" placeholder="例如：沒近視" value="沒近視">
+                </div>
+
+                <div id="pool-instruction" class="section-hint">
+                    <span>點擊下方效果加入流程：</span>
+                </div>
+
+                <div class="effect-grid" id="effect-pool">
+                    <button data-effect="0" class="pool-btn"><span class="pool-icon">E</span><span>向右</span></button>
+                    <button data-effect="1" class="pool-btn"><span class="pool-icon">Ш</span><span>轉向下</span></button>
+                    <button data-effect="10" class="pool-btn"><span class="pool-icon">Ǝ</span><span>轉向左</span></button>
+                    <button data-effect="11" class="pool-btn"><span class="pool-icon">M</span><span>轉向上</span></button>
+                    <button data-effect="2" class="pool-btn"><span class="pool-icon">上</span><span>變「上」</span></button>
+                    <button data-effect="3" class="pool-btn"><span class="pool-icon">◌</span><span>輕度模糊</span></button>
+                    <button data-effect="4" class="pool-btn"><span class="pool-icon">◎</span><span>重度模糊</span></button>
+                    <button data-effect="5" class="pool-btn"><span class="pool-icon">✦</span><span>清晰恢復</span></button>
+                    <button data-effect="6" class="pool-btn"><span class="pool-icon" style="text-shadow: 3px 1.5px 0 rgba(11,12,14,0.32);">E</span><span>散光重影</span></button>
+                    <button data-effect="7" class="pool-btn"><span class="pool-icon">〰</span><span>歪七扭八</span></button>
+                    <button data-effect="8" class="pool-btn"><span class="pool-icon">＋</span><span>超級放大</span></button>
+                    <button data-effect="12" class="pool-btn"><span class="pool-icon">－</span><span>極致縮小</span></button>
+                    <button data-effect="13" class="pool-btn"><span class="pool-icon">字</span><span>自訂文字</span></button>
+                    <button data-effect="9" class="pool-btn fx-btn-rainbow"><span class="pool-icon">★</span><span>炫彩視界</span></button>
+                </div>
+            </div>
+
+            <!-- Tab 2: 隔空感應 -->
+            <div id="tab-sensors" class="tab-pane">
+                <div class="info-banner">
+                    <b>關於手機紅外線：</b>iOS Safari 與 Android Chrome 基於隱私規範已封鎖網頁直接讀取實體紅外線距離感應器。本頁內建<b>前鏡頭隔空光感遮擋偵測</b>（純本地即時計算亮度，不錄影不上傳）以及<b>零鏡頭綠點的翻轉／輕晃感應</b>，揮手即可隔空觸發！
+                </div>
+
+                <div class="card-box">
+                    <div class="setting-row">
+                        <div class="setting-meta">
+                            <div class="setting-title">
+                                原生紅外線近接感應器
+                                <span id="native-ir-badge" class="badge gray">檢測中</span>
+                            </div>
+                            <div class="setting-desc" id="native-ir-desc">若裝置與瀏覽器開放 ProximitySensor，將自動優先啟用。</div>
+                        </div>
+                    </div>
+
+                    <div class="setting-row">
+                        <div class="setting-meta">
+                            <div class="setting-title">
+                                前鏡頭隔空遮擋感應（揮手觸發）
+                                <span id="cam-badge" class="badge gray">未啟用</span>
+                            </div>
+                            <div class="setting-desc">手掌揮過手機頂部前鏡頭即可隔空切換，需 HTTPS 環境（如 GitHub Pages）。</div>
+                        </div>
+                        <label class="switch">
+                            <input type="checkbox" id="toggle-optical">
+                            <span class="slider-track"></span>
+                        </label>
+                    </div>
+
+                    <div id="optical-controls" class="hidden">
+                        <div class="meter-box">
+                            <div class="meter-head">
+                                <span>亮度 <strong id="luma-value">--</strong>・揮動 <strong id="motion-value">--</strong></span>
+                                <span id="optical-state-label" class="badge gray">等待揮手</span>
+                            </div>
+                            <div class="meter-bar-bg">
+                                <div id="meter-bar-fill" class="meter-bar-fill"></div>
+                                <div id="meter-threshold" class="meter-threshold" style="left: 55%;"></div>
+                            </div>
+                            <div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px; gap:8px;">
+                                <span id="test-trigger-count" style="font-size:10px; color:#6b7280;">後台實測觸發：0 次（揮手測試）</span>
+                                <button id="btn-recalibrate" class="link-btn blue">重新校正</button>
+                            </div>
+                        </div>
+
+                        <div class="range-row">
+                            <div class="range-row-top">
+                                <span>偵測演算法（解決白螢幕反光問題）</span>
+                            </div>
+                            <div class="segmented">
+                                <button class="seg-btn active" data-opt-mode="waveAndCover">揮手＋遮擋（推薦）</button>
+                                <button class="seg-btn" data-opt-mode="coverOnly">僅貼近遮擋（防背景晃動）</button>
+                            </div>
+                        </div>
+
+                        <div class="range-row" id="opt-timing-row">
+                            <div class="range-row-top">
+                                <span>遮擋觸發時機</span>
+                            </div>
+                            <div class="segmented">
+                                <button class="seg-btn active" data-opt-timing="onCover">遮擋瞬間切換（推薦）</button>
+                                <button class="seg-btn" data-opt-timing="onUncover">移開後切換（翻蓋用）</button>
+                            </div>
+                        </div>
+
+                        <div class="range-row">
+                            <div class="range-row-top">
+                                <span>感應靈敏度</span>
+                                <span id="label-sensitivity">標準（60%）</span>
+                            </div>
+                            <input type="range" id="range-sensitivity" min="25" max="88" value="60">
+                        </div>
+
+                        <div class="range-row">
+                            <div class="range-row-top">
+                                <span>防連觸冷卻時間</span>
+                                <span id="label-cooldown">1.0 秒</span>
+                            </div>
+                            <input type="range" id="range-cooldown" min="400" max="2500" step="100" value="1000">
+                        </div>
+                    </div>
+                    <div id="optical-error" class="error-text hidden"></div>
+                </div>
+
+                <div class="card-box">
+                    <div class="setting-row">
+                        <div class="setting-meta">
+                            <div class="setting-title">
+                                翻蓋感應（無鏡頭綠點）
+                                <span id="flip-badge" class="badge gray">未啟用</span>
+                            </div>
+                            <div class="setting-desc">將手機螢幕朝下覆蓋桌面或手掌再翻回正面，立即切換下一步。</div>
+                        </div>
+                        <label class="switch">
+                            <input type="checkbox" id="toggle-flip">
+                            <span class="slider-track"></span>
+                        </label>
+                    </div>
+
+                    <div class="setting-row">
+                        <div class="setting-meta">
+                            <div class="setting-title">
+                                輕晃手腕觸發（無鏡頭綠點）
+                                <span id="shake-badge" class="badge gray">未啟用</span>
+                            </div>
+                            <div class="setting-desc">輕輕甩動手機一下即切換下一步（內建防誤觸冷卻）。</div>
+                        </div>
+                        <label class="switch">
+                            <input type="checkbox" id="toggle-shake">
+                            <span class="slider-track"></span>
+                        </label>
+                    </div>
+                    <div id="motion-error" class="error-text hidden"></div>
+                </div>
+            </div>
+
+            <!-- Tab 3: 表演設定 -->
+            <div id="tab-settings" class="tab-pane">
+                <div class="card-box">
+                    <div class="setting-row">
+                        <div class="setting-meta">
+                            <div class="setting-title">觸控切換（右 70% 下一步／左 30% 上一步）</div>
+                            <div class="setting-desc">若交給觀眾手持手機並搭配隔空感應，建議關閉此項防誤觸。</div>
+                        </div>
+                        <label class="switch">
+                            <input type="checkbox" id="toggle-touch" checked>
+                            <span class="slider-track"></span>
+                        </label>
+                    </div>
+
+                    <div class="setting-row">
+                        <div class="setting-meta">
+                            <div class="setting-title">瞬間切換（無過渡動畫）</div>
+                            <div class="setting-desc">搭配揮手遮擋或翻蓋使用，手移開瞬間即完成變換、零破綻。</div>
+                        </div>
+                        <label class="switch">
+                            <input type="checkbox" id="toggle-instant">
+                            <span class="slider-track"></span>
+                        </label>
+                    </div>
+
+                    <div class="setting-row">
+                        <div class="setting-meta">
+                            <div class="setting-title">流程結束後循環</div>
+                            <div class="setting-desc">關閉時停在最後一個高潮效果，避免重複觸發露餡。</div>
+                        </div>
+                        <label class="switch">
+                            <input type="checkbox" id="toggle-loop" checked>
+                            <span class="slider-track"></span>
+                        </label>
+                    </div>
+
+                    <div class="setting-row">
+                        <div class="setting-meta">
+                            <div class="setting-title">顯示標準視力刻度（4.0–4.6 / 0.1–0.4）</div>
+                            <div class="setting-desc">兩側顯示醫學視力表刻度，大幅提升真實感。</div>
+                        </div>
+                        <label class="switch">
+                            <input type="checkbox" id="toggle-acuity" checked>
+                            <span class="slider-track"></span>
+                        </label>
+                    </div>
+
+                    <div class="setting-row">
+                        <div class="setting-meta">
+                            <div class="setting-title">隱蔽進度微點</div>
+                            <div class="setting-desc">螢幕右下角顯示極淡 3px 微點，方便盲確認目前步驟與感應狀態。</div>
+                        </div>
+                        <label class="switch">
+                            <input type="checkbox" id="toggle-stealth" checked>
+                            <span class="slider-track"></span>
+                        </label>
+                    </div>
+
+                    <div class="setting-row">
+                        <div class="setting-meta">
+                            <div class="setting-title">觸發微震動反饋（Android）</div>
+                            <div class="setting-desc">隔空感應觸發時輕微震動 25ms，不需看螢幕也能確認切換成功。</div>
+                        </div>
+                        <label class="switch">
+                            <input type="checkbox" id="toggle-vibrate" checked>
+                            <span class="slider-track"></span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="info-banner" style="margin-bottom:0;">
+                    <b>操作秘訣：</b><br>
+                    • <b>長按上方「標準對數視力表」1.2 秒</b>即可隨時回到後台。<br>
+                    • 已內建支援<b>藍牙簡報筆／自拍遙控器／外接鍵盤</b>：空白鍵、右鍵、PageDown 為下一步；左鍵、PageUp 為上一步。<br>
+                    • 開始表演後將自動啟用螢幕恆亮（Wake Lock），防止講解到一半黑屏。
+                </div>
             </div>
         </div>
 
-        <button id="btn-close-panel" class="mt-4 py-4 text-xs text-gray-400 font-black border-t border-gray-50 uppercase tracking-widest">暫時關閉</button>
-    </div>
+        <div class="panel-footer">
+            <span style="font-size:11px; color:#6b7280;">目前預覽：第 <strong id="footer-step">1</strong> / <span id="footer-total">8</span> 步</span>
+            <button id="btn-close-panel" class="btn-ghost">暫時關閉</button>
+        </div>
+    </aside>
 
-    <!-- 隱蔽退出 -->
-    <div id="exit-magic-container" class="hidden fixed top-2 right-2 z-50">
-        <button id="btn-exit-magic" class="w-10 h-10 opacity-0">EXIT</button>
-    </div>
+    <script>
+        (function () {
+            'use strict';
 
-    <script type="module">
-        let db = null; let userId = null; let appId = 'magic-eye-app';
-        const syncStatus = document.getElementById('sync-status');
-        const saveIndicator = document.getElementById('save-indicator');
+            // ===== 1. 視力表幾何資料（1-2-3-4-5-6-7 標準排列） =====
+            const ROTATION_DEG = { right: 0, down: 90, left: 180, up: -90 };
 
-        // Firebase 邏輯 (相容 GitHub)
-        async function setupFirebase() {
-            try {
-                if (typeof __firebase_config === 'undefined') return;
-                const { initializeApp } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js");
-                const { getAuth, signInAnonymously, onAuthStateChanged, signInWithCustomToken } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js");
-                const { getFirestore } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js");
-                const firebaseConfig = JSON.parse(__firebase_config);
-                const app = initializeApp(firebaseConfig);
-                const auth = getAuth(app); db = getFirestore(app);
-                appId = typeof __app_id !== 'undefined' ? __app_id : 'magic-eye-app';
-                onAuthStateChanged(auth, (user) => {
-                    if (user) { userId = user.uid; syncStatus.innerText = "Persistence Active"; syncStatus.classList.replace('text-gray-400', 'text-green-500'); loadConfigFromCloud(userId); }
-                });
-                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) await signInWithCustomToken(auth, __initial_auth_token);
-                else await signInAnonymously(auth);
-            } catch (e) { console.warn("Firebase skipped"); }
-        }
+            const CHART_ROWS = [
+                { size: 'min(36vmin, 21dvh)', gap: '0px',    log: '4.0', dec: '0.1',  items: ['right'] },
+                { size: 'min(17vmin, 10.5dvh)', gap: 'min(9vmin, 6dvh)',   log: '4.1', dec: '0.12', items: ['up', 'down'] },
+                { size: 'min(12vmin, 7.6dvh)',  gap: 'min(5.5vmin, 4dvh)', log: '4.2', dec: '0.15', items: ['left', 'up', 'right'] },
+                { size: 'min(8.6vmin, 5.8dvh)', gap: 'min(4vmin, 3dvh)',   log: '4.3', dec: '0.2',  items: ['down', 'left', 'up', 'right'] },
+                { size: 'min(6.6vmin, 4.6dvh)', gap: 'min(3vmin, 2.3dvh)', log: '4.4', dec: '0.25', items: ['right', 'down', 'left', 'up', 'down'] },
+                { size: 'min(5.2vmin, 3.7dvh)', gap: 'min(2.3vmin, 1.8dvh)', log: '4.5', dec: '0.3', items: ['up', 'right', 'down', 'left', 'up', 'right'] },
+                { size: 'min(4.0vmin, 3.0dvh)', gap: 'min(1.8vmin, 1.4dvh)', log: '4.6', dec: '0.4', items: ['left', 'up', 'right', 'down', 'left', 'up', 'right'] }
+            ];
 
-        async function saveConfig() {
-            localStorage.setItem('magic_eye_seq_final', JSON.stringify(customSequence));
-            if (db && userId) {
-                saveIndicator.style.display = 'block';
+            // 保留原始 ID 0..9 相容性，並擴充 10..13
+            const EFFECT_NAMES = {
+                0: '向右',
+                1: '轉向下',
+                2: '變「上」',
+                3: '輕度模糊',
+                4: '重度模糊',
+                5: '清晰恢復',
+                6: '散光重影',
+                7: '歪七扭八',
+                8: '超級放大',
+                9: '炫彩視界',
+                10: '轉向左',
+                11: '轉向上',
+                12: '極致縮小',
+                13: '自訂文字'
+            };
+
+            const PRESETS = {
+                classic: [0, 1, 2, 3, 5, 6, 8, 9],
+                fun: [0, 1, 10, 2, 4, 5, 6, 7, 12, 8, 13, 9]
+            };
+
+            const STORAGE_SEQ_KEY = 'magic_eye_seq_final';
+            const STORAGE_CFG_KEY = 'magic_eye_cfg_v2';
+
+            const DEFAULT_SETTINGS = {
+                touchEnabled: true,
+                instantMode: false,
+                loopSequence: true,
+                showAcuity: true,
+                showStealth: true,
+                vibrateEnabled: true,
+                customText: '沒近視',
+                opticalEnabled: false,
+                opticalMode: 'waveAndCover', // 'waveAndCover' | 'coverOnly'
+                opticalTiming: 'onCover',    // 'onCover' | 'onUncover'
+                opticalSensitivity: 60,      // 25..88（數值越大越容易觸發）
+                cooldownMs: 900,
+                flipEnabled: false,
+                shakeEnabled: false
+            };
+
+            // ===== 2. 狀態變數 =====
+            let customSequence = [...PRESETS.classic];
+            let settings = { ...DEFAULT_SETTINGS };
+            let currentStepIndex = 0;
+            let editingIndex = -1;
+            let magicMode = false;
+            let scrambleCache = null;
+            let lastTriggerAt = 0;
+            let wakeLockSentinel = null;
+
+            // DOM 參照
+            const body = document.body;
+            const stage = document.getElementById('stage');
+            const headerContainer = document.getElementById('header-container');
+            const mainTitle = document.getElementById('main-title');
+            const chartContainer = document.getElementById('chart-container');
+            const zoneLeft = document.getElementById('secret-zone-left');
+            const zoneRight = document.getElementById('secret-zone-right');
+            const stealthIndicator = document.getElementById('stealth-indicator');
+            const firstHint = document.getElementById('first-hint');
+
+            const panelBackdrop = document.getElementById('panel-backdrop');
+            const controlPanel = document.getElementById('control-panel');
+            const sequenceDisplay = document.getElementById('sequence-display');
+            const poolInstruction = document.getElementById('pool-instruction');
+            const editToolbar = document.getElementById('edit-toolbar');
+            const editStepLabel = document.getElementById('edit-step-label');
+            const inputCustomText = document.getElementById('input-custom-text');
+            const footerStep = document.getElementById('footer-step');
+            const footerTotal = document.getElementById('footer-total');
+            const sensorStatusDot = document.getElementById('sensor-status-dot');
+            const sensorStatusText = document.getElementById('sensor-status-text');
+
+            // 感應器 DOM
+            const sensorVideo = document.getElementById('sensor-video');
+            const sensorCanvas = document.getElementById('sensor-canvas');
+            const sensorCtx = sensorCanvas.getContext('2d', { willReadFrequently: true });
+            const nativeIrBadge = document.getElementById('native-ir-badge');
+            const nativeIrDesc = document.getElementById('native-ir-desc');
+            const camBadge = document.getElementById('cam-badge');
+            const opticalControls = document.getElementById('optical-controls');
+            const opticalError = document.getElementById('optical-error');
+            const lumaValueEl = document.getElementById('luma-value');
+            const motionValueEl = document.getElementById('motion-value');
+            const testTriggerCountEl = document.getElementById('test-trigger-count');
+            const opticalStateLabel = document.getElementById('optical-state-label');
+            const meterBarFill = document.getElementById('meter-bar-fill');
+            const meterThreshold = document.getElementById('meter-threshold');
+            const rangeSensitivity = document.getElementById('range-sensitivity');
+            const labelSensitivity = document.getElementById('label-sensitivity');
+            const rangeCooldown = document.getElementById('range-cooldown');
+            const labelCooldown = document.getElementById('label-cooldown');
+            const flipBadge = document.getElementById('flip-badge');
+            const shakeBadge = document.getElementById('shake-badge');
+            const motionError = document.getElementById('motion-error');
+
+            // ===== 3. 本機設定存取 =====
+            function loadState() {
+                let hasSaved = false;
                 try {
-                    const { doc, setDoc } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js");
-                    await setDoc(doc(db, 'artifacts', appId, 'users', userId, 'config', 'sequence'), { data: customSequence, updatedAt: Date.now() });
-                } catch (err) { console.error(err); } finally { setTimeout(() => { saveIndicator.style.display = 'none'; }, 500); }
+                    const rawSeq = localStorage.getItem(STORAGE_SEQ_KEY);
+                    if (rawSeq) {
+                        const parsed = JSON.parse(rawSeq);
+                        if (Array.isArray(parsed) && parsed.length > 0) {
+                            customSequence = parsed.filter(id => Object.prototype.hasOwnProperty.call(EFFECT_NAMES, id));
+                            hasSaved = true;
+                        }
+                    }
+                    const rawCfg = localStorage.getItem(STORAGE_CFG_KEY);
+                    if (rawCfg) {
+                        const parsedCfg = JSON.parse(rawCfg);
+                        settings = { ...DEFAULT_SETTINGS, ...parsedCfg };
+                        hasSaved = true;
+                    }
+                } catch (e) {
+                    console.warn('無法讀取本機設定', e);
+                }
+
+                // 預設不自動在開頁當下請求鏡頭（需使用者手動互動啟動），記住偏好即可
+                applySettingsToUI();
+
+                if (!hasSaved) {
+                    showFirstHint();
+                }
             }
-        }
 
-        async function loadConfigFromCloud(uid) {
-            try {
-                const { doc, getDoc } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js");
-                const snap = await getDoc(doc(db, 'artifacts', appId, 'users', uid, 'config', 'sequence'));
-                if (snap.exists()) { customSequence = snap.data().data; updateVisuals(); }
-            } catch (e) {}
-        }
-
-        function loadLocalConfig() {
-            const localData = localStorage.getItem('magic_eye_seq_final');
-            if (localData) { customSequence = JSON.parse(localData); updateVisuals(); }
-        }
-
-        // --- 視力表邏輯 (視覺復刻核心) ---
-        const rotationMap = { up: '-rotate-90', down: 'rotate-90', left: 'rotate-180', right: 'rotate-0' };
-        
-        // 根據圖片進行比例調整：第1排超大，後續快速縮小
-        const chartData = [
-            { size: 'text-[55vmin]', gap: 'gap-0', items: ['right'] },                       // 第1排: 1字 (極巨化)
-            { size: 'text-[25vmin]', gap: 'gap-[10vmin]', items: ['up', 'down'] },           // 第2排: 2字
-            { size: 'text-[16vmin]', gap: 'gap-[6vmin]', items: ['left', 'up', 'right'] },   // 第3排: 3字
-            { size: 'text-[11vmin]', gap: 'gap-[4.5vmin]', items: ['down', 'left', 'up', 'right'] }, // 第4排
-            { size: 'text-[8.5vmin]', gap: 'gap-[3.5vmin]', items: ['right', 'down', 'left', 'up', 'down'] }, // 第5排
-            { size: 'text-[6.5vmin]', gap: 'gap-[2.5vmin]', items: ['up', 'right', 'down', 'left', 'up', 'right'] }, // 第6排
-            { size: 'text-[4.5vmin]', gap: 'gap-[2vmin]', items: ['left', 'up', 'right', 'down', 'left', 'up', 'right'] }, // 第7排
-        ];
-
-        const effectNames = ["向右", "轉向下", "變「上」", "輕度模糊", "重度模糊", "清晰恢復", "散光重影", "歪七扭八", "超級放大", "炫彩視界"];
-        let customSequence = [0, 1, 2, 3, 5, 6, 8, 9]; 
-        let currentStepIndex = 0; let editingIndex = -1; let magicMode = false;
-
-        const headerContainer = document.getElementById('header-container');
-        const mainTitle = document.getElementById('main-title');
-        const titleLine = document.getElementById('title-line');
-        const chartContainer = document.getElementById('chart-container');
-        const controlPanel = document.getElementById('control-panel');
-        const sequenceDisplay = document.getElementById('sequence-display');
-        const poolInstruction = document.getElementById('pool-instruction');
-
-        // 長按標題邏輯
-        let longPressTimer;
-        const triggerBackstage = () => { controlPanel.classList.remove('hidden'); magicMode = false; updateVisuals(); };
-        mainTitle.addEventListener('mousedown', () => { longPressTimer = setTimeout(triggerBackstage, 1500); });
-        mainTitle.addEventListener('touchstart', (e) => { longPressTimer = setTimeout(triggerBackstage, 1500); }, { passive: true });
-        const cancelLongPress = () => clearTimeout(longPressTimer);
-        window.addEventListener('mouseup', cancelLongPress); window.addEventListener('touchend', cancelLongPress);
-
-        function renderChart() {
-            chartContainer.innerHTML = ''; 
-            chartData.forEach((row, rowIndex) => {
-                const rowDiv = document.createElement('div');
-                rowDiv.className = `flex justify-center items-center ${row.gap} my-[1.5vmin]`;
-                row.items.forEach((dir, colIndex) => {
-                    const charDiv = document.createElement('div');
-                    charDiv.className = `flex justify-center items-center w-[1.1em] h-[1.1em] leading-none font-black ${row.size}`;
-                    const spanEl = document.createElement('span');
-                    spanEl.innerText = 'E';
-                    spanEl.className = `inline-block ${rotationMap[dir]}`;
-                    spanEl.setAttribute('data-dir', dir);
-                    if (rowIndex === 0 && colIndex === 0) spanEl.id = 'target-e';
-                    else spanEl.classList.add('other-e'); 
-                    charDiv.appendChild(spanEl);
-                    rowDiv.appendChild(charDiv);
-                });
-                chartContainer.appendChild(rowDiv);
-            });
-        }
-
-        function renderSequenceUI() {
-            sequenceDisplay.innerHTML = '';
-            if (editingIndex > -1) {
-                poolInstruction.innerText = `🔄 請替換第 ${editingIndex + 1} 步的效果：`;
-                poolInstruction.className = "text-[10px] font-bold text-yellow-600 mb-4 block bg-yellow-50 px-3 py-1.5 rounded-full";
-            } else {
-                poolInstruction.innerText = "點擊下方按鈕加入流程：";
-                poolInstruction.className = "text-[10px] font-bold text-gray-400 mb-4 block tracking-widest uppercase";
+            function saveState() {
+                try {
+                    localStorage.setItem(STORAGE_SEQ_KEY, JSON.stringify(customSequence));
+                    localStorage.setItem(STORAGE_CFG_KEY, JSON.stringify(settings));
+                } catch (e) {
+                    console.warn('無法儲存設定', e);
+                }
             }
-            customSequence.forEach((effId, idx) => {
-                const span = document.createElement('span');
-                const isCurrent = idx === currentStepIndex;
-                const isEditing = idx === editingIndex;
-                let baseClass = "pl-3 pr-2 py-2 rounded-2xl text-[11px] font-black flex items-center border transition-all ";
-                if (isEditing) span.className = baseClass + "editing-mode bg-yellow-50 border-yellow-400 text-yellow-900";
-                else if (isCurrent) span.className = baseClass + "bg-blue-600 text-white border-blue-700 shadow-lg scale-105";
-                else span.className = baseClass + "bg-white text-gray-800 border-gray-200 shadow-sm";
-                
-                const textNode = document.createElement('span');
-                textNode.innerHTML = `<span class="opacity-30 mr-1.5">${idx+1}.</span>${effectNames[effId]}`;
-                textNode.className = "cursor-pointer";
-                textNode.onclick = () => { currentStepIndex = idx; editingIndex = (editingIndex === idx) ? -1 : idx; updateVisuals(); };
-                span.appendChild(textNode);
 
-                const delBtn = document.createElement('button');
-                delBtn.innerHTML = '&times;';
-                delBtn.className = "ml-2 w-5 h-5 rounded-full flex items-center justify-center " + (isCurrent ? "bg-white/20 text-white" : "bg-gray-100 text-gray-400");
-                delBtn.onclick = (e) => {
-                    e.stopPropagation(); customSequence.splice(idx, 1); 
-                    if (editingIndex === idx) editingIndex = -1; else if (editingIndex > idx) editingIndex--;
-                    if (currentStepIndex >= customSequence.length) currentStepIndex = Math.max(0, customSequence.length - 1);
-                    updateVisuals(); saveConfig(); 
+            function showFirstHint() {
+                firstHint.classList.remove('hidden', 'fade-out');
+                const dismiss = () => {
+                    firstHint.classList.add('fade-out');
+                    setTimeout(() => firstHint.classList.add('hidden'), 500);
+                    window.removeEventListener('pointerdown', dismiss);
                 };
-                span.appendChild(delBtn);
-                sequenceDisplay.appendChild(span);
-            });
-        }
-
-        function updateVisuals() {
-            const currentEffectId = (customSequence.length > 0) ? customSequence[currentStepIndex] : 0;
-            const targetE = document.getElementById('target-e');
-            const otherEs = document.querySelectorAll('.other-e');
-            
-            // 絕對重置
-            headerContainer.className = "w-full mt-8 text-center z-50 origin-top transition-all duration-300";
-            mainTitle.className = "text-3xl sm:text-4xl font-black tracking-[0.3em] text-gray-900 mb-2 cursor-pointer transition-all duration-300";
-            titleLine.className = "h-[4px] bg-gray-900 w-[90%] mx-auto mb-4 transition-all duration-300";
-            chartContainer.className = "w-full flex flex-col items-center pointer-events-none origin-top chart-font text-black transition-all duration-300";
-            
-            let targetText = "E";
-            let targetEClass = "inline-block font-black "; 
-            if(targetE) { targetE.style.transform = ''; targetE.style.opacity = '1'; targetE.style.filter = 'none'; targetE.style.color = ''; }
-
-            otherEs.forEach(el => {
-                const originalDir = el.getAttribute('data-dir');
-                el.className = `other-e inline-block ${rotationMap[originalDir]} text-black`;
-                el.style.transform = ''; el.style.opacity = '1'; el.style.filter = 'none'; el.innerText = 'E'; el.style.color = '';
-            });
-
-            // 特效分流
-            if (currentEffectId === 0) targetEClass += rotationMap['right'];
-            else if (currentEffectId === 1) targetEClass += rotationMap['down']; 
-            else if (currentEffectId === 2) { targetText = "上"; targetEClass += rotationMap['right']; } 
-            else if (currentEffectId === 3) { targetEClass += rotationMap['right']; chartContainer.classList.add('blur-[5px]', 'opacity-80'); } 
-            else if (currentEffectId === 4) { targetEClass += rotationMap['right']; chartContainer.classList.add('blur-[15px]', 'opacity-60'); }
-            else if (currentEffectId === 5) targetEClass += rotationMap['right']; 
-            else if (currentEffectId === 6) { targetEClass += rotationMap['right']; chartContainer.classList.add('drop-shadow-[10px_6px_3px_rgba(0,0,0,0.4)]', '-skew-x-6', 'scale-105'); } 
-            else if (currentEffectId === 7) { 
-                targetEClass += rotationMap['right']; 
-                otherEs.forEach(el => { 
-                    const r = (Math.random() - 0.5) * 260; const tx = (Math.random() - 0.5) * 100; const ty = (Math.random() - 0.5) * 100;
-                    const skX = (Math.random() - 0.5) * 120; const skY = (Math.random() - 0.5) * 120; const s = Math.random() * 0.9 + 0.3; 
-                    el.style.transform = `translate(${tx}px, ${ty}px) rotate(${r}deg) skew(${skX}deg, ${skY}deg) scale(${s})`;
-                    el.style.opacity = Math.random() * 0.7 + 0.3;
-                });
-                targetE.style.transform = `rotate(${(Math.random() - 0.5) * 60}deg) skew(${(Math.random() - 0.5) * 30}deg) scale(0.75)`;
-            } 
-            else if (currentEffectId === 8) { 
-                targetEClass += rotationMap['right']; 
-                chartContainer.classList.add('scale-[2.5]'); headerContainer.classList.add('scale-[1.5]'); 
-            } 
-            else if (currentEffectId === 9) {
-                targetEClass += rotationMap['right']; targetEClass += ' rainbow-target'; 
-                mainTitle.classList.add('rainbow-header'); titleLine.classList.add('rainbow-line');
-                otherEs.forEach(el => { el.classList.add('rainbow-chart'); });
+                window.addEventListener('pointerdown', dismiss, { once: true });
+                setTimeout(dismiss, 3800);
             }
-            if(targetE) { targetE.className = targetEClass; targetE.innerText = targetText; }
-            renderSequenceUI(); 
-        }
 
-        // 事件綁定
-        document.querySelectorAll('.pool-btn').forEach(btn => {
-            btn.addEventListener('click', (e) => {
-                const effId = parseInt(e.currentTarget.getAttribute('data-effect'));
-                if (editingIndex > -1) { customSequence[editingIndex] = effId; editingIndex = -1; } 
-                else { customSequence.push(effId); currentStepIndex = customSequence.length - 1; }
-                updateVisuals(); saveConfig(); 
+            // ===== 4. 繪製精準 5x5 視力表 E 字 =====
+            function createESvg() {
+                return '<svg viewBox="0 0 5 5" aria-hidden="true"><path d="M0 0h5v1H1v1h4v1H1v1h4v1H0z" fill="currentColor"/></svg>';
+            }
+
+            function renderChart() {
+                chartContainer.innerHTML = '';
+                CHART_ROWS.forEach((row, rowIndex) => {
+                    const rowEl = document.createElement('div');
+                    rowEl.className = 'chart-row';
+
+                    const leftAcuity = document.createElement('span');
+                    leftAcuity.className = 'row-acuity row-acuity-left';
+                    leftAcuity.textContent = row.log;
+
+                    const rightAcuity = document.createElement('span');
+                    rightAcuity.className = 'row-acuity row-acuity-right';
+                    rightAcuity.textContent = row.dec;
+
+                    const itemsWrap = document.createElement('div');
+                    itemsWrap.className = 'row-items';
+                    itemsWrap.style.gap = row.gap;
+
+                    row.items.forEach((dir, colIndex) => {
+                        const cell = document.createElement('div');
+                        cell.className = 'e-cell';
+                        cell.style.width = row.size;
+                        cell.style.height = row.size;
+
+                        const glyph = document.createElement('div');
+                        glyph.className = 'e-glyph';
+                        glyph.dataset.dir = dir;
+                        glyph.innerHTML = createESvg();
+                        glyph.style.transform = `rotate(${ROTATION_DEG[dir]}deg)`;
+
+                        if (rowIndex === 0 && colIndex === 0) {
+                            glyph.id = 'target-e';
+                        } else {
+                            glyph.classList.add('other-e');
+                        }
+
+                        cell.appendChild(glyph);
+                        itemsWrap.appendChild(cell);
+                    });
+
+                    rowEl.appendChild(leftAcuity);
+                    rowEl.appendChild(itemsWrap);
+                    rowEl.appendChild(rightAcuity);
+                    chartContainer.appendChild(rowEl);
+                });
+            }
+
+            function generateScrambleTransforms(count) {
+                const list = [];
+                for (let i = 0; i < count; i++) {
+                    const r = (Math.random() - 0.5) * 240;
+                    const tx = (Math.random() - 0.5) * 70;
+                    const ty = (Math.random() - 0.5) * 55;
+                    const skX = (Math.random() - 0.5) * 70;
+                    const skY = (Math.random() - 0.5) * 70;
+                    const s = 0.45 + Math.random() * 0.75;
+                    const op = 0.45 + Math.random() * 0.55;
+                    list.push({
+                        transform: `translate(${tx.toFixed(1)}px, ${ty.toFixed(1)}px) rotate(${r.toFixed(1)}deg) skew(${skX.toFixed(1)}deg, ${skY.toFixed(1)}deg) scale(${s.toFixed(2)})`,
+                        opacity: op.toFixed(2)
+                    });
+                }
+                return {
+                    target: `rotate(${((Math.random() - 0.5) * 55).toFixed(1)}deg) skew(${((Math.random() - 0.5) * 28).toFixed(1)}deg) scale(0.82)`,
+                    others: list
+                };
+            }
+
+            function setTargetAsText(glyph, text) {
+                const len = Array.from(text).length;
+                const scaleFactor = len <= 1 ? 0.96 : len === 2 ? 0.54 : len === 3 ? 0.40 : 0.31;
+                glyph.innerHTML = `<span class="e-text-char" style="font-size: calc(min(36vmin, 21dvh) * ${scaleFactor});">${escapeHtml(text)}</span>`;
+                glyph.style.transform = 'rotate(0deg)';
+            }
+
+            function escapeHtml(str) {
+                return str.replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+            }
+
+            function updateVisuals(reseedScramble = false) {
+                const effId = customSequence.length > 0 ? customSequence[currentStepIndex] : 0;
+                const targetE = document.getElementById('target-e');
+                const otherEs = document.querySelectorAll('.other-e');
+
+                // 重置所有狀態
+                stage.classList.remove('rainbow-active');
+                headerContainer.className = 'chart-header';
+                chartContainer.className = '';
+
+                if (targetE) {
+                    if (!targetE.querySelector('svg')) {
+                        targetE.innerHTML = createESvg();
+                    }
+                    targetE.style.transform = 'rotate(0deg)';
+                    targetE.style.opacity = '1';
+                }
+
+                otherEs.forEach(el => {
+                    const origDir = el.dataset.dir;
+                    el.style.transform = `rotate(${ROTATION_DEG[origDir]}deg)`;
+                    el.style.opacity = '1';
+                });
+
+                // 套用特效
+                if (effId === 0 || effId === 5) {
+                    if (targetE) targetE.style.transform = 'rotate(0deg)';
+                } else if (effId === 1) {
+                    if (targetE) targetE.style.transform = 'rotate(90deg)';
+                } else if (effId === 10) {
+                    if (targetE) targetE.style.transform = 'rotate(180deg)';
+                } else if (effId === 11) {
+                    if (targetE) targetE.style.transform = 'rotate(-90deg)';
+                } else if (effId === 2) {
+                    if (targetE) setTargetAsText(targetE, '上');
+                } else if (effId === 13) {
+                    const txt = (settings.customText || '沒近視').trim() || '沒近視';
+                    if (targetE) setTargetAsText(targetE, txt);
+                } else if (effId === 3) {
+                    chartContainer.classList.add('fx-blur-light');
+                } else if (effId === 4) {
+                    chartContainer.classList.add('fx-blur-heavy');
+                } else if (effId === 6) {
+                    chartContainer.classList.add('fx-astigmatism');
+                } else if (effId === 7) {
+                    if (!scrambleCache || reseedScramble || scrambleCache.others.length !== otherEs.length) {
+                        scrambleCache = generateScrambleTransforms(otherEs.length);
+                    }
+                    otherEs.forEach((el, i) => {
+                        el.style.transform = scrambleCache.others[i].transform;
+                        el.style.opacity = scrambleCache.others[i].opacity;
+                    });
+                    if (targetE) targetE.style.transform = scrambleCache.target;
+                } else if (effId === 8) {
+                    chartContainer.classList.add('fx-zoom-huge');
+                    headerContainer.classList.add('fx-header-zoom');
+                } else if (effId === 12) {
+                    chartContainer.classList.add('fx-shrink-tiny');
+                } else if (effId === 9) {
+                    stage.classList.add('rainbow-active');
+                }
+
+                renderSequenceUI();
+                renderStealthIndicator();
+            }
+
+            // ===== 5. 步驟切換核心（含冷卻、防重覆、震動回饋） =====
+            function advanceStep(delta, source) {
+                if (customSequence.length === 0) return false;
+
+                // 感應器共用冷卻防連觸（手動觸控不限制冷卻以便即時補救）
+                if (source !== 'touch' && source !== 'keyboard') {
+                    const now = performance.now();
+                    if (now - lastTriggerAt < settings.cooldownMs) return false;
+                    lastTriggerAt = now;
+                }
+
+                let nextIdx = currentStepIndex + delta;
+                if (settings.loopSequence) {
+                    nextIdx = (nextIdx + customSequence.length) % customSequence.length;
+                } else {
+                    if (nextIdx < 0 || nextIdx >= customSequence.length) return false;
+                }
+
+                currentStepIndex = nextIdx;
+                const nextEff = customSequence[currentStepIndex];
+                updateVisuals(nextEff === 7);
+
+                if (settings.vibrateEnabled && navigator.vibrate) {
+                    try { navigator.vibrate(25); } catch (_) {}
+                }
+
+                flashStealthSensorDot();
+                return true;
+            }
+
+            function renderStealthIndicator() {
+                if (!magicMode || !settings.showStealth || customSequence.length === 0) {
+                    stealthIndicator.classList.add('hidden');
+                    return;
+                }
+                stealthIndicator.classList.remove('hidden');
+                stealthIndicator.innerHTML = '';
+                customSequence.forEach((_, idx) => {
+                    const dot = document.createElement('span');
+                    dot.className = 'stealth-dot' + (idx === currentStepIndex ? ' active' : '');
+                    stealthIndicator.appendChild(dot);
+                });
+                if (isAnyRemoteSensorActive()) {
+                    const sDot = document.createElement('span');
+                    sDot.id = 'stealth-sensor-dot';
+                    sDot.className = 'stealth-sensor-dot';
+                    stealthIndicator.appendChild(sDot);
+                }
+            }
+
+            function flashStealthSensorDot() {
+                const sDot = document.getElementById('stealth-sensor-dot');
+                if (!sDot) return;
+                sDot.classList.add('triggered');
+                setTimeout(() => sDot.classList.remove('triggered'), 260);
+            }
+
+            // ===== 6. 後台 UI 繪製 =====
+            function renderSequenceUI() {
+                sequenceDisplay.innerHTML = '';
+                footerStep.textContent = customSequence.length ? (currentStepIndex + 1) : 0;
+                footerTotal.textContent = customSequence.length;
+
+                if (editingIndex > -1 && editingIndex < customSequence.length) {
+                    editToolbar.classList.remove('hidden');
+                    editStepLabel.textContent = `編輯第 ${editingIndex + 1} 步（點擊下方效果可替換）`;
+                    poolInstruction.className = 'section-hint editing';
+                    poolInstruction.textContent = `請點擊下方效果，替換第 ${editingIndex + 1} 步：`;
+                } else {
+                    editingIndex = -1;
+                    editToolbar.classList.add('hidden');
+                    poolInstruction.className = 'section-hint';
+                    poolInstruction.textContent = '點擊下方效果加入流程：';
+                }
+
+                if (customSequence.length === 0) {
+                    sequenceDisplay.innerHTML = '<span class="seq-empty">尚未加入任何步驟，請從下方點選效果。</span>';
+                    return;
+                }
+
+                customSequence.forEach((effId, idx) => {
+                    const chip = document.createElement('div');
+                    chip.className = 'seq-chip' +
+                        (idx === editingIndex ? ' editing' : idx === currentStepIndex ? ' current' : '');
+
+                    const label = document.createElement('span');
+                    label.innerHTML = `<span class="seq-num">${idx + 1}.</span> ${EFFECT_NAMES[effId] || '未知'}`;
+                    chip.appendChild(label);
+
+                    chip.addEventListener('click', () => {
+                        currentStepIndex = idx;
+                        editingIndex = (editingIndex === idx) ? -1 : idx;
+                        updateVisuals(effId === 7);
+                    });
+
+                    const del = document.createElement('button');
+                    del.type = 'button';
+                    del.className = 'seq-del';
+                    del.setAttribute('aria-label', '刪除此步驟');
+                    del.innerHTML = '&times;';
+                    del.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        customSequence.splice(idx, 1);
+                        if (editingIndex === idx) editingIndex = -1;
+                        else if (editingIndex > idx) editingIndex--;
+                        if (currentStepIndex >= customSequence.length) {
+                            currentStepIndex = Math.max(0, customSequence.length - 1);
+                        }
+                        updateVisuals();
+                        saveState();
+                    });
+                    chip.appendChild(del);
+                    sequenceDisplay.appendChild(chip);
+                });
+            }
+
+            function applySettingsToUI() {
+                document.getElementById('toggle-touch').checked = settings.touchEnabled;
+                document.getElementById('toggle-instant').checked = settings.instantMode;
+                document.getElementById('toggle-loop').checked = settings.loopSequence;
+                document.getElementById('toggle-acuity').checked = settings.showAcuity;
+                document.getElementById('toggle-stealth').checked = settings.showStealth;
+                document.getElementById('toggle-vibrate').checked = settings.vibrateEnabled;
+                document.getElementById('toggle-optical').checked = settings.opticalEnabled;
+                document.getElementById('toggle-flip').checked = settings.flipEnabled;
+                document.getElementById('toggle-shake').checked = settings.shakeEnabled;
+                inputCustomText.value = settings.customText;
+
+                body.classList.toggle('instant-mode', settings.instantMode);
+                body.classList.toggle('hide-acuity', !settings.showAcuity);
+
+                rangeSensitivity.value = settings.opticalSensitivity;
+                updateSensitivityLabel();
+                rangeCooldown.value = settings.cooldownMs;
+                labelCooldown.textContent = (settings.cooldownMs / 1000).toFixed(1) + ' 秒';
+
+                document.querySelectorAll('[data-opt-mode]').forEach(btn => {
+                    btn.classList.toggle('active', btn.dataset.optMode === settings.opticalMode);
+                });
+                document.querySelectorAll('[data-opt-timing]').forEach(btn => {
+                    btn.classList.toggle('active', btn.dataset.optTiming === settings.opticalTiming);
+                });
+
+                opticalControls.classList.toggle('hidden', !settings.opticalEnabled);
+                if (settings.opticalEnabled && !opticalStream) {
+                    camBadge.className = 'badge amber';
+                    camBadge.textContent = '按「開始表演」自動啟動';
+                    opticalStateLabel.className = 'badge gray';
+                    opticalStateLabel.textContent = '尚未啟動鏡頭';
+                }
+
+                updateSensorSummary();
+            }
+
+            function updateSensitivityLabel() {
+                const val = Number(settings.opticalSensitivity);
+                let text = '標準';
+                if (val <= 38) text = '低（需緊貼遮住）';
+                else if (val >= 70) text = '高（隔空揮過即觸發）';
+                labelSensitivity.textContent = `${text}（${val}%）`;
+            }
+
+            function isAnyRemoteSensorActive() {
+                return Boolean(nativeIrActive || opticalStream || motionListening);
+            }
+
+            function updateSensorSummary() {
+                const activeNames = [];
+                if (nativeIrActive) activeNames.push('原生紅外線');
+                if (opticalStream) activeNames.push('前鏡頭隔空');
+                if (motionListening && settings.flipEnabled) activeNames.push('翻蓋');
+                if (motionListening && settings.shakeEnabled) activeNames.push('輕晃');
+
+                if (activeNames.length > 0) {
+                    sensorStatusDot.classList.add('active');
+                    sensorStatusText.textContent = `感應啟用中：${activeNames.join(' + ')}`;
+                } else {
+                    sensorStatusDot.classList.remove('active');
+                    sensorStatusText.textContent = settings.touchEnabled
+                        ? '觸控待命・設定自動本機儲存'
+                        : '提醒：觸控與感應皆未開啟';
+                }
+            }
+
+            // ===== 7. 感應引擎 A：原生紅外線偵測（Progressive Enhancement） =====
+            let nativeIrActive = false;
+            let nativeSensorObj = null;
+
+            function initNativeProximityIfSupported() {
+                if ('ProximitySensor' in window) {
+                    try {
+                        nativeSensorObj = new window.ProximitySensor();
+                        let wasNear = false;
+                        nativeSensorObj.addEventListener('reading', () => {
+                            const isNear = nativeSensorObj.near === true ||
+                                (typeof nativeSensorObj.distance === 'number' && nativeSensorObj.distance < 3);
+                            if (isNear && !wasNear && magicMode) {
+                                advanceStep(1, 'native-ir');
+                            }
+                            wasNear = isNear;
+                        });
+                        nativeSensorObj.addEventListener('error', () => {
+                            nativeIrActive = false;
+                            markNativeIrUnsupported('此瀏覽器已封鎖 ProximitySensor 權限，請改用下方前鏡頭隔空感應。');
+                        });
+                        nativeSensorObj.start();
+                        nativeIrActive = true;
+                        nativeIrBadge.className = 'badge green';
+                        nativeIrBadge.textContent = '已支援';
+                        nativeIrDesc.textContent = '已偵測並啟用原生紅外線距離感應器！手掌靠近頂部即可觸發。';
+                        updateSensorSummary();
+                        return;
+                    } catch (_) {
+                        // Fallback below
+                    }
+                }
+
+                if ('onuserproximity' in window) {
+                    let wasNear = false;
+                    window.addEventListener('userproximity', (ev) => {
+                        if (ev.near && !wasNear && magicMode) {
+                            advanceStep(1, 'native-ir');
+                        }
+                        wasNear = !!ev.near;
+                    });
+                    nativeIrActive = true;
+                    nativeIrBadge.className = 'badge green';
+                    nativeIrBadge.textContent = '已支援';
+                    nativeIrDesc.textContent = '已啟用瀏覽器近接感應事件（userproximity）。';
+                    updateSensorSummary();
+                    return;
+                }
+
+                markNativeIrUnsupported('目前手機瀏覽器未開放實體紅外線，請開啟下方「前鏡頭隔空感應」或「翻蓋感應」。');
+            }
+
+            function markNativeIrUnsupported(msg) {
+                nativeIrBadge.className = 'badge gray';
+                nativeIrBadge.textContent = '瀏覽器未開放';
+                nativeIrDesc.textContent = msg;
+                updateSensorSummary();
+            }
+
+            // ===== 8. 感應引擎 B：前鏡頭「揮手＋遮擋＋反光貼近」三合一隔空偵測 =====
+            let opticalStream = null;
+            let opticalTimer = null;
+            let lumaBaseline = null;
+            let prevFrameGray = null;
+            let warmupFrames = 0;
+            let isCurrentlyCovered = false;
+            let backstageTestCount = 0;
+            let lastBackstageTestAt = 0;
+
+            async function startOpticalSensor() {
+                opticalError.classList.add('hidden');
+                if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                    showOpticalError('此環境不支援相機 API（請確認網址為 HTTPS，例如部署於 GitHub Pages，不可直接開本機檔案）。');
+                    return false;
+                }
+
+                try {
+                    if (opticalStream) stopOpticalSensor();
+
+                    opticalStream = await navigator.mediaDevices.getUserMedia({
+                        video: {
+                            facingMode: 'user',
+                            width: { ideal: 160 },
+                            height: { ideal: 120 },
+                            frameRate: { ideal: 20 }
+                        },
+                        audio: false
+                    });
+
+                    sensorVideo.srcObject = opticalStream;
+                    sensorVideo.muted = true;
+                    sensorVideo.playsInline = true;
+                    await sensorVideo.play();
+
+                    lumaBaseline = null;
+                    prevFrameGray = null;
+                    warmupFrames = 0;
+                    isCurrentlyCovered = false;
+                    backstageTestCount = 0;
+                    testTriggerCountEl.textContent = '後台實測觸發：0 次（對著頂部前鏡頭揮手試試）';
+                    opticalControls.classList.remove('hidden');
+                    camBadge.className = 'badge green';
+                    camBadge.textContent = '偵測中';
+                    opticalStateLabel.className = 'badge green';
+                    opticalStateLabel.textContent = '待命（揮手測試）';
+
+                    opticalTimer = window.setInterval(sampleOpticalFrame, 50);
+                    updateSensorSummary();
+                    return true;
+                } catch (err) {
+                    const msg = err && err.name === 'NotAllowedError'
+                        ? '相機權限已被拒絕，請在瀏覽器網站設定中允許相機存取，或改用下方的「翻蓋／輕晃感應」。'
+                        : '無法啟動前鏡頭（請確認使用 HTTPS 網址且鏡頭未被其他 App 佔用）。';
+                    showOpticalError(msg);
+                    return false;
+                }
+            }
+
+            function stopOpticalSensor() {
+                if (opticalTimer) {
+                    clearInterval(opticalTimer);
+                    opticalTimer = null;
+                }
+                if (opticalStream) {
+                    opticalStream.getTracks().forEach(t => t.stop());
+                    opticalStream = null;
+                }
+                sensorVideo.srcObject = null;
+                lumaBaseline = null;
+                prevFrameGray = null;
+                warmupFrames = 0;
+                isCurrentlyCovered = false;
+                camBadge.className = 'badge gray';
+                camBadge.textContent = '未啟用';
+                opticalStateLabel.className = 'badge gray';
+                opticalStateLabel.textContent = '已停止';
+                updateSensorSummary();
+            }
+
+            function showOpticalError(msg) {
+                opticalError.textContent = msg;
+                opticalError.classList.remove('hidden');
+                settings.opticalEnabled = false;
+                document.getElementById('toggle-optical').checked = false;
+                camBadge.className = 'badge amber';
+                camBadge.textContent = '啟動失敗';
+                saveState();
+                updateSensorSummary();
+            }
+
+            function notifyOpticalTriggered(reasonText) {
+                const now = performance.now();
+                if (magicMode) {
+                    advanceStep(1, 'optical-' + reasonText);
+                    return;
+                }
+                // 後台開啟時：即時顯示測試成功次數，讓魔術師當場確認靈敏度
+                if (!controlPanel.classList.contains('hidden') && (now - lastBackstageTestAt >= settings.cooldownMs)) {
+                    lastBackstageTestAt = now;
+                    backstageTestCount++;
+                    testTriggerCountEl.textContent = `後台實測觸發：${backstageTestCount} 次（${reasonText}）`;
+                    opticalStateLabel.className = 'badge amber';
+                    opticalStateLabel.textContent = '觸發成功！';
+                    if (settings.vibrateEnabled && navigator.vibrate) {
+                        try { navigator.vibrate(25); } catch (_) {}
+                    }
+                    setTimeout(() => {
+                        if (opticalStream && !isCurrentlyCovered) {
+                            opticalStateLabel.className = 'badge green';
+                            opticalStateLabel.textContent = '待命（揮手測試）';
+                        }
+                    }, 450);
+                }
+            }
+
+            function sampleOpticalFrame() {
+                if (!opticalStream || sensorVideo.readyState < 2 || sensorVideo.videoWidth === 0) return;
+
+                try {
+                    sensorCtx.drawImage(sensorVideo, 0, 0, 16, 12);
+                    const data = sensorCtx.getImageData(0, 0, 16, 12).data;
+                    const pixels = data.length / 4; // 192
+                    const gray = new Float32Array(pixels);
+
+                    let sum = 0;
+                    for (let i = 0, p = 0; i < data.length; i += 4, p++) {
+                        const g = data[i] * 0.2126 + data[i + 1] * 0.7152 + data[i + 2] * 0.0722;
+                        gray[p] = g;
+                        sum += g;
+                    }
+                    const luma = sum / pixels;
+
+                    // 跳過相機剛啟動前幾幀全黑暖機畫面，避免基準線鎖死在 0
+                    warmupFrames++;
+                    if (warmupFrames < 6 || (luma < 2 && warmupFrames < 18)) {
+                        prevFrameGray = gray;
+                        return;
+                    }
+
+                    // 計算空間標準差（手貼近鏡頭即使被白螢幕打亮，畫面也會變成失焦平片，stdDev 極低）
+                    let varSum = 0;
+                    for (let p = 0; p < pixels; p++) {
+                        const d = gray[p] - luma;
+                        varSum += d * d;
+                    }
+                    const stdDev = Math.sqrt(varSum / pixels);
+
+                    // 計算相鄰影格像素變化量 MAD（揮手瞬間不管變亮或變暗都會大幅飆高）
+                    let motion = 0;
+                    if (prevFrameGray) {
+                        let diffSum = 0;
+                        for (let p = 0; p < pixels; p++) {
+                            diffSum += Math.abs(gray[p] - prevFrameGray[p]);
+                        }
+                        motion = diffSum / pixels;
+                    }
+                    prevFrameGray = gray;
+
+                    if (lumaBaseline === null) {
+                        lumaBaseline = Math.max(luma, 15);
+                    }
+
+                    // 靈敏度映射（25..88）：越高越容易觸發
+                    const sens = Number(settings.opticalSensitivity);
+                    const coverRatio = sens / 100; // 0.25..0.88
+                    const coverThreshold = Math.max(10, lumaBaseline * coverRatio);
+                    const recoverThreshold = Math.min(248, coverThreshold + Math.max(6, lumaBaseline * 0.1));
+                    // 揮手動態門檻：sens=88 -> ~6, sens=60 -> ~13, sens=25 -> ~24
+                    const motionThreshold = Math.max(5.5, 31 - sens * 0.29);
+
+                    // 判定「遮擋」：變暗跌破門檻，或手貼近白螢幕反光導致極低對比失焦平片且亮度突變
+                    const isDarkCovered = luma < coverThreshold;
+                    const isGlareCovered = stdDev < 6.5 && Math.abs(luma - lumaBaseline) > 14;
+                    const coveredNow = isDarkCovered || isGlareCovered;
+
+                    // 更新後台即時監控條
+                    if (!controlPanel.classList.contains('hidden')) {
+                        lumaValueEl.textContent = Math.round(luma);
+                        motionValueEl.textContent = Math.round(motion);
+                        if (settings.opticalMode === 'waveAndCover') {
+                            // 顯示揮動強度相對於觸發線
+                            const pct = Math.min(100, (motion / 38) * 100);
+                            const threshPct = Math.min(100, (motionThreshold / 38) * 100);
+                            meterBarFill.style.width = pct.toFixed(1) + '%';
+                            meterThreshold.style.left = threshPct.toFixed(1) + '%';
+                            meterBarFill.classList.toggle('covered', motion > motionThreshold || coveredNow);
+                        } else {
+                            const pct = Math.min(100, (luma / 255) * 100);
+                            const threshPct = Math.min(100, (coverThreshold / 255) * 100);
+                            meterBarFill.style.width = pct.toFixed(1) + '%';
+                            meterThreshold.style.left = threshPct.toFixed(1) + '%';
+                            meterBarFill.classList.toggle('covered', coveredNow);
+                        }
+                    }
+
+                    // 模式 1：揮手動態偵測（不挑明暗、不怕白螢幕反光！）
+                    if (settings.opticalMode === 'waveAndCover' && motion > motionThreshold) {
+                        notifyOpticalTriggered('揮手偵測');
+                    }
+
+                    // 模式 1 & 2 共用：貼近遮擋狀態機
+                    if (!isCurrentlyCovered) {
+                        if (coveredNow) {
+                            isCurrentlyCovered = true;
+                            if (settings.opticalTiming === 'onCover') {
+                                notifyOpticalTriggered('遮擋偵測');
+                            }
+                        } else {
+                            // 緩慢追蹤環境光基準線
+                            lumaBaseline = lumaBaseline * 0.96 + luma * 0.04;
+                            if (lumaBaseline < 14) lumaBaseline = 14;
+                        }
+                    } else {
+                        const recovered = !isGlareCovered && luma > recoverThreshold;
+                        if (recovered) {
+                            isCurrentlyCovered = false;
+                            if (settings.opticalTiming === 'onUncover') {
+                                notifyOpticalTriggered('移開偵測');
+                            }
+                        }
+                    }
+                } catch (_) {
+                    // 忽略單幀讀取異常
+                }
+            }
+
+            // ===== 9. 感應引擎 C：翻蓋 & 輕晃（無鏡頭綠點，支援直拿與平放） =====
+            let motionListening = false;
+            let faceDownSince = 0;
+            let lastGravity = null;
+
+            async function ensureMotionPermission() {
+                motionError.classList.add('hidden');
+                if (typeof DeviceMotionEvent === 'undefined' && typeof DeviceOrientationEvent === 'undefined') {
+                    motionError.textContent = '此裝置不支援動作感應器。';
+                    motionError.classList.remove('hidden');
+                    return false;
+                }
+                if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+                    try {
+                        const res = await DeviceMotionEvent.requestPermission();
+                        if (res !== 'granted') {
+                            motionError.textContent = '尚未授予動作感應權限，請重新點擊開關並允許權限。';
+                            motionError.classList.remove('hidden');
+                            return false;
+                        }
+                    } catch (e) {
+                        motionError.textContent = '請求動作權限失敗（iOS 需使用 HTTPS 網址並由點擊觸發）。';
+                        motionError.classList.remove('hidden');
+                        return false;
+                    }
+                }
+                if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+                    try { await DeviceOrientationEvent.requestPermission(); } catch (_) {}
+                }
+                if (!motionListening) {
+                    window.addEventListener('devicemotion', onDeviceMotion);
+                    window.addEventListener('deviceorientation', onDeviceOrientation);
+                    motionListening = true;
+                }
+                updateMotionBadges();
+                updateSensorSummary();
+                return true;
+            }
+
+            function stopMotionIfUnused() {
+                if (!settings.flipEnabled && !settings.shakeEnabled && motionListening) {
+                    window.removeEventListener('devicemotion', onDeviceMotion);
+                    window.removeEventListener('deviceorientation', onDeviceOrientation);
+                    motionListening = false;
+                    lastGravity = null;
+                }
+                updateMotionBadges();
+                updateSensorSummary();
+            }
+
+            function updateMotionBadges() {
+                flipBadge.className = (settings.flipEnabled && motionListening) ? 'badge green' : 'badge gray';
+                flipBadge.textContent = (settings.flipEnabled && motionListening) ? '偵測中' : '未啟用';
+                shakeBadge.className = (settings.shakeEnabled && motionListening) ? 'badge green' : 'badge gray';
+                shakeBadge.textContent = (settings.shakeEnabled && motionListening) ? '偵測中' : '未啟用';
+            }
+
+            // 跨平台標準翻蓋偵測（利用 beta 角度，無論原本直拿給觀眾看或平放桌面都有效）
+            function onDeviceOrientation(ev) {
+                if (!magicMode || !settings.flipEnabled) return;
+                if (typeof ev.beta !== 'number') return;
+                const now = performance.now();
+                const absBeta = Math.abs(ev.beta);
+
+                // 螢幕面朝下（beta > 135° 或 < -135°）
+                if (absBeta > 135) {
+                    if (faceDownSince === 0) faceDownSince = now;
+                } else if (absBeta < 105 && faceDownSince > 0) {
+                    // 翻回正面或直立面向觀眾
+                    if (now - faceDownSince > 220) {
+                        advanceStep(1, 'flip');
+                    }
+                    faceDownSince = 0;
+                }
+            }
+
+            function onDeviceMotion(ev) {
+                if (!magicMode || !settings.shakeEnabled) return;
+
+                // 優先使用純線性加速度；若裝置不支援（許多 Android 為 null），改用重力加速度差值
+                const acc = ev.acceleration;
+                if (acc && typeof acc.x === 'number' && typeof acc.y === 'number' && typeof acc.z === 'number') {
+                    const mag = Math.hypot(acc.x, acc.y, acc.z);
+                    if (mag > 12.5) {
+                        advanceStep(1, 'shake');
+                    }
+                    return;
+                }
+
+                const g = ev.accelerationIncludingGravity;
+                if (g && typeof g.x === 'number' && typeof g.y === 'number' && typeof g.z === 'number') {
+                    if (lastGravity) {
+                        const delta = Math.hypot(g.x - lastGravity.x, g.y - lastGravity.y, g.z - lastGravity.z);
+                        if (delta > 13.0) {
+                            advanceStep(1, 'shake');
+                        }
+                    }
+                    lastGravity = { x: g.x, y: g.y, z: g.z };
+                }
+            }
+
+            // ===== 10. 螢幕恆亮 Wake Lock =====
+            async function requestWakeLock() {
+                if (!('wakeLock' in navigator)) return;
+                try {
+                    wakeLockSentinel = await navigator.wakeLock.request('screen');
+                } catch (_) {}
+            }
+
+            async function releaseWakeLock() {
+                if (wakeLockSentinel) {
+                    try { await wakeLockSentinel.release(); } catch (_) {}
+                    wakeLockSentinel = null;
+                }
+            }
+
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'visible' && magicMode) {
+                    requestWakeLock();
+                }
             });
-        });
 
-        document.getElementById('btn-clear-seq').addEventListener('click', () => { customSequence = []; currentStepIndex = 0; updateVisuals(); saveConfig(); });
-        document.getElementById('btn-default-seq').addEventListener('click', () => { customSequence = [0, 1, 2, 3, 5, 6, 8, 9]; currentStepIndex = 0; updateVisuals(); saveConfig(); });
-        document.getElementById('btn-close-panel').addEventListener('click', () => controlPanel.classList.add('hidden'));
+            // ===== 11. 後台開關與魔術模式切換 =====
+            function openBackstage() {
+                magicMode = false;
+                editingIndex = -1;
+                zoneLeft.classList.add('hidden');
+                zoneRight.classList.add('hidden');
+                stealthIndicator.classList.add('hidden');
+                panelBackdrop.classList.remove('hidden');
+                controlPanel.classList.remove('hidden');
+                firstHint.classList.add('hidden');
+                releaseWakeLock();
+                updateVisuals();
+            }
 
-        document.getElementById('btn-enter-magic').addEventListener('click', () => {
-            if (customSequence.length === 0) return;
-            magicMode = true; currentStepIndex = 0; editingIndex = -1; updateVisuals();
-            controlPanel.classList.add('hidden');
-            document.getElementById('secret-zone-right').classList.remove('hidden'); 
-            document.getElementById('secret-zone-left').classList.remove('hidden');
-        });
+            function closeBackstageOnly() {
+                panelBackdrop.classList.add('hidden');
+                controlPanel.classList.add('hidden');
+                editingIndex = -1;
+            }
 
-        const zoneRight = document.getElementById('secret-zone-right');
-        const zoneLeft = document.getElementById('secret-zone-left');
-        const nextStep = () => { if (customSequence.length === 0) return; currentStepIndex = (currentStepIndex + 1) % customSequence.length; updateVisuals(); };
-        const prevStep = () => { if (customSequence.length === 0) return; currentStepIndex = (currentStepIndex - 1 + customSequence.length) % customSequence.length; updateVisuals(); };
-        zoneRight.addEventListener('touchstart', (e) => { e.preventDefault(); if(magicMode) nextStep(); });
-        zoneRight.addEventListener('mousedown', () => { if(magicMode) nextStep(); });
-        zoneLeft.addEventListener('touchstart', (e) => { e.preventDefault(); if(magicMode) prevStep(); });
-        zoneLeft.addEventListener('mousedown', () => { if(magicMode) prevStep(); });
+            async function enterMagicMode() {
+                if (customSequence.length === 0) return;
 
-        renderChart(); updateVisuals(); loadLocalConfig(); setupFirebase();
+                // 若使用者勾選了感應器但尚未實際啟動（例如重載頁面後），在這裡趁使用者點擊啟動
+                if (settings.opticalEnabled && !opticalStream) {
+                    await startOpticalSensor();
+                }
+                if ((settings.flipEnabled || settings.shakeEnabled) && !motionListening) {
+                    await ensureMotionPermission();
+                }
+
+                magicMode = true;
+                currentStepIndex = 0;
+                editingIndex = -1;
+                lastGravity = null;
+                faceDownSince = 0;
+                lastTriggerAt = performance.now(); // 進入瞬間避免馬上誤觸
+
+                panelBackdrop.classList.add('hidden');
+                controlPanel.classList.add('hidden');
+                firstHint.classList.add('hidden');
+
+                if (settings.touchEnabled) {
+                    zoneLeft.classList.remove('hidden');
+                    zoneRight.classList.remove('hidden');
+                } else {
+                    zoneLeft.classList.add('hidden');
+                    zoneRight.classList.add('hidden');
+                }
+
+                requestWakeLock();
+                updateVisuals(true);
+            }
+
+            // ===== 12. 事件綁定 =====
+
+            // 長按標題 1.2 秒進入後台（支援觸控防滑動誤觸）
+            let longPressTimer = null;
+            let pressStartPos = null;
+
+            function startTitlePress(e) {
+                if (e.touches && e.touches.length > 1) return;
+                const pt = e.touches ? e.touches[0] : e;
+                pressStartPos = { x: pt.clientX, y: pt.clientY };
+                mainTitle.classList.add('pressing');
+                clearTimeout(longPressTimer);
+                longPressTimer = setTimeout(() => {
+                    mainTitle.classList.remove('pressing');
+                    if (navigator.vibrate) try { navigator.vibrate(35); } catch (_) {}
+                    openBackstage();
+                }, 1200);
+            }
+
+            function moveTitlePress(e) {
+                if (!pressStartPos || !longPressTimer) return;
+                const pt = e.touches ? e.touches[0] : e;
+                if (Math.hypot(pt.clientX - pressStartPos.x, pt.clientY - pressStartPos.y) > 20) {
+                    cancelTitlePress();
+                }
+            }
+
+            function cancelTitlePress() {
+                clearTimeout(longPressTimer);
+                longPressTimer = null;
+                pressStartPos = null;
+                mainTitle.classList.remove('pressing');
+            }
+
+            mainTitle.addEventListener('mousedown', startTitlePress);
+            mainTitle.addEventListener('touchstart', startTitlePress, { passive: true });
+            window.addEventListener('mousemove', moveTitlePress);
+            window.addEventListener('touchmove', moveTitlePress, { passive: true });
+            window.addEventListener('mouseup', cancelTitlePress);
+            window.addEventListener('touchend', cancelTitlePress);
+            window.addEventListener('touchcancel', cancelTitlePress);
+            mainTitle.addEventListener('contextmenu', e => e.preventDefault());
+
+            // 隱蔽觸控區（使用 pointerdown 避免 touch + mouse 雙重觸發）
+            zoneRight.addEventListener('pointerdown', (e) => {
+                e.preventDefault();
+                if (magicMode && settings.touchEnabled) advanceStep(1, 'touch');
+            });
+            zoneLeft.addEventListener('pointerdown', (e) => {
+                e.preventDefault();
+                if (magicMode && settings.touchEnabled) advanceStep(-1, 'touch');
+            });
+
+            // 鍵盤 / 藍牙自拍器 / 簡報筆支援
+            window.addEventListener('keydown', (e) => {
+                if (document.activeElement === inputCustomText) return;
+                if (!magicMode) return;
+                if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'].includes(e.key)) {
+                    e.preventDefault();
+                    advanceStep(1, 'keyboard');
+                } else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].includes(e.key)) {
+                    e.preventDefault();
+                    advanceStep(-1, 'keyboard');
+                } else if (e.key === 'Escape') {
+                    openBackstage();
+                }
+            });
+
+            // 分頁切換
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const target = btn.dataset.tab;
+                    document.querySelectorAll('.tab-btn').forEach(b => {
+                        const active = b === btn;
+                        b.classList.toggle('active', active);
+                        b.setAttribute('aria-selected', String(active));
+                    });
+                    document.querySelectorAll('.tab-pane').forEach(p => {
+                        p.classList.toggle('active', p.id === target);
+                    });
+                });
+            });
+
+            // 效果池點擊
+            document.querySelectorAll('.pool-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const effId = parseInt(btn.dataset.effect, 10);
+                    if (editingIndex > -1 && editingIndex < customSequence.length) {
+                        customSequence[editingIndex] = effId;
+                        currentStepIndex = editingIndex;
+                        editingIndex = -1;
+                    } else {
+                        customSequence.push(effId);
+                        currentStepIndex = customSequence.length - 1;
+                    }
+                    updateVisuals(effId === 7);
+                    saveState();
+                });
+            });
+
+            // 編輯順序按鈕
+            document.getElementById('btn-move-left').addEventListener('click', () => {
+                if (editingIndex <= 0) return;
+                const tmp = customSequence[editingIndex - 1];
+                customSequence[editingIndex - 1] = customSequence[editingIndex];
+                customSequence[editingIndex] = tmp;
+                editingIndex--;
+                currentStepIndex = editingIndex;
+                updateVisuals();
+                saveState();
+            });
+
+            document.getElementById('btn-move-right').addEventListener('click', () => {
+                if (editingIndex < 0 || editingIndex >= customSequence.length - 1) return;
+                const tmp = customSequence[editingIndex + 1];
+                customSequence[editingIndex + 1] = customSequence[editingIndex];
+                customSequence[editingIndex] = tmp;
+                editingIndex++;
+                currentStepIndex = editingIndex;
+                updateVisuals();
+                saveState();
+            });
+
+            document.getElementById('btn-cancel-edit').addEventListener('click', () => {
+                editingIndex = -1;
+                renderSequenceUI();
+            });
+
+            // 預設範本與清空
+            document.getElementById('btn-preset-classic').addEventListener('click', () => {
+                customSequence = [...PRESETS.classic];
+                currentStepIndex = 0;
+                editingIndex = -1;
+                updateVisuals();
+                saveState();
+            });
+
+            document.getElementById('btn-preset-fun').addEventListener('click', () => {
+                customSequence = [...PRESETS.fun];
+                currentStepIndex = 0;
+                editingIndex = -1;
+                updateVisuals();
+                saveState();
+            });
+
+            document.getElementById('btn-clear-seq').addEventListener('click', () => {
+                customSequence = [];
+                currentStepIndex = 0;
+                editingIndex = -1;
+                updateVisuals();
+                saveState();
+            });
+
+            inputCustomText.addEventListener('input', () => {
+                settings.customText = inputCustomText.value;
+                if (customSequence[currentStepIndex] === 13) updateVisuals();
+                saveState();
+            });
+
+            // 前鏡頭隔空感應開關
+            document.getElementById('toggle-optical').addEventListener('change', async (e) => {
+                settings.opticalEnabled = e.target.checked;
+                if (settings.opticalEnabled) {
+                    const ok = await startOpticalSensor();
+                    if (!ok) {
+                        opticalControls.classList.add('hidden');
+                        return;
+                    }
+                } else {
+                    stopOpticalSensor();
+                    opticalControls.classList.add('hidden');
+                }
+                saveState();
+            });
+
+            document.getElementById('btn-recalibrate').addEventListener('click', async () => {
+                if (!opticalStream) {
+                    await startOpticalSensor();
+                    return;
+                }
+                lumaBaseline = null;
+                prevFrameGray = null;
+                warmupFrames = 0;
+                isCurrentlyCovered = false;
+                backstageTestCount = 0;
+                testTriggerCountEl.textContent = '後台實測觸發：0 次（已重新校正）';
+            });
+
+            document.querySelectorAll('[data-opt-mode]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    settings.opticalMode = btn.dataset.optMode;
+                    document.querySelectorAll('[data-opt-mode]').forEach(b => {
+                        b.classList.toggle('active', b === btn);
+                    });
+                    saveState();
+                });
+            });
+
+            document.querySelectorAll('[data-opt-timing]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    settings.opticalTiming = btn.dataset.optTiming;
+                    document.querySelectorAll('[data-opt-timing]').forEach(b => {
+                        b.classList.toggle('active', b === btn);
+                    });
+                    saveState();
+                });
+            });
+
+            rangeSensitivity.addEventListener('input', () => {
+                settings.opticalSensitivity = parseInt(rangeSensitivity.value, 10);
+                updateSensitivityLabel();
+                saveState();
+            });
+
+            rangeCooldown.addEventListener('input', () => {
+                settings.cooldownMs = parseInt(rangeCooldown.value, 10);
+                labelCooldown.textContent = (settings.cooldownMs / 1000).toFixed(1) + ' 秒';
+                saveState();
+            });
+
+            // 翻蓋與輕晃感應開關
+            document.getElementById('toggle-flip').addEventListener('change', async (e) => {
+                settings.flipEnabled = e.target.checked;
+                if (settings.flipEnabled) {
+                    const ok = await ensureMotionPermission();
+                    if (!ok) {
+                        settings.flipEnabled = false;
+                        e.target.checked = false;
+                    }
+                } else {
+                    stopMotionIfUnused();
+                }
+                saveState();
+            });
+
+            document.getElementById('toggle-shake').addEventListener('change', async (e) => {
+                settings.shakeEnabled = e.target.checked;
+                if (settings.shakeEnabled) {
+                    const ok = await ensureMotionPermission();
+                    if (!ok) {
+                        settings.shakeEnabled = false;
+                        e.target.checked = false;
+                    }
+                } else {
+                    stopMotionIfUnused();
+                }
+                saveState();
+            });
+
+            // 表演偏好開關
+            document.getElementById('toggle-touch').addEventListener('change', (e) => {
+                settings.touchEnabled = e.target.checked;
+                saveState();
+                updateSensorSummary();
+            });
+
+            document.getElementById('toggle-instant').addEventListener('change', (e) => {
+                settings.instantMode = e.target.checked;
+                body.classList.toggle('instant-mode', settings.instantMode);
+                saveState();
+            });
+
+            document.getElementById('toggle-loop').addEventListener('change', (e) => {
+                settings.loopSequence = e.target.checked;
+                saveState();
+            });
+
+            document.getElementById('toggle-acuity').addEventListener('change', (e) => {
+                settings.showAcuity = e.target.checked;
+                body.classList.toggle('hide-acuity', !settings.showAcuity);
+                saveState();
+            });
+
+            document.getElementById('toggle-stealth').addEventListener('change', (e) => {
+                settings.showStealth = e.target.checked;
+                saveState();
+            });
+
+            document.getElementById('toggle-vibrate').addEventListener('change', (e) => {
+                settings.vibrateEnabled = e.target.checked;
+                saveState();
+            });
+
+            document.getElementById('btn-enter-magic').addEventListener('click', enterMagicMode);
+            document.getElementById('btn-close-panel').addEventListener('click', closeBackstageOnly);
+            panelBackdrop.addEventListener('click', closeBackstageOnly);
+
+            // 初始化
+            renderChart();
+            loadState();
+            initNativeProximityIfSupported();
+            updateVisuals();
+        })();
     </script>
 </body>
 </html>
