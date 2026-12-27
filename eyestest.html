@@ -1137,26 +1137,26 @@
                     <div id="optical-controls" class="hidden">
                         <div class="meter-box">
                             <div class="meter-head">
-                                <span>亮度 <strong id="luma-value">--</strong>・揮動 <strong id="motion-value">--</strong></span>
+                                <span>亮度 <strong id="luma-value">--</strong>／門檻 <strong id="motion-value">--</strong></span>
                                 <span id="optical-state-label" class="badge gray">等待揮手</span>
                             </div>
                             <div class="meter-bar-bg">
                                 <div id="meter-bar-fill" class="meter-bar-fill"></div>
-                                <div id="meter-threshold" class="meter-threshold" style="left: 55%;"></div>
+                                <div id="meter-threshold" class="meter-threshold" style="left: 50%;"></div>
                             </div>
                             <div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px; gap:8px;">
-                                <span id="test-trigger-count" style="font-size:10px; color:#6b7280;">後台實測觸發：0 次（揮手測試）</span>
+                                <span id="test-trigger-count" style="font-size:10px; color:#6b7280;">後台實測觸發：0 次（揮手過紅線即觸發）</span>
                                 <button id="btn-recalibrate" class="link-btn blue">重新校正</button>
                             </div>
                         </div>
 
                         <div class="range-row">
                             <div class="range-row-top">
-                                <span>偵測模式（推薦先用「貼近遮擋」）</span>
+                                <span>偵測模式</span>
                             </div>
                             <div class="segmented">
-                                <button class="seg-btn active" data-opt-mode="coverOnly">貼近遮擋（仿紅外線・最穩）</button>
-                                <button class="seg-btn" data-opt-mode="waveAndCover">遠距揮手＋遮擋</button>
+                                <button class="seg-btn active" data-opt-mode="coverOnly">近距揮過／遮擋（推薦）</button>
+                                <button class="seg-btn" data-opt-mode="waveAndCover">隔空揮手＋遮擋</button>
                             </div>
                         </div>
 
@@ -1172,18 +1172,23 @@
 
                         <div class="range-row">
                             <div class="range-row-top">
-                                <span>感應靈敏度（越低越防誤觸）</span>
-                                <span id="label-sensitivity">標準防誤觸（35%）</span>
+                                <span>感應靈敏度</span>
+                                <span id="label-sensitivity">黃金平衡（50%）</span>
                             </div>
-                            <input type="range" id="range-sensitivity" min="10" max="80" value="35">
+                            <input type="range" id="range-sensitivity" min="15" max="85" value="50">
+                            <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-top:4px;">
+                                <button type="button" class="link-btn gray" data-sens-preset="30">需貼近 30%</button>
+                                <button type="button" class="link-btn blue" data-sens-preset="50">平衡 50%</button>
+                                <button type="button" class="link-btn gray" data-sens-preset="70">輕揮 70%</button>
+                            </div>
                         </div>
 
                         <div class="range-row">
                             <div class="range-row-top">
                                 <span>防連觸冷卻時間</span>
-                                <span id="label-cooldown">1.2 秒</span>
+                                <span id="label-cooldown">1.0 秒</span>
                             </div>
-                            <input type="range" id="range-cooldown" min="500" max="3000" step="100" value="1200">
+                            <input type="range" id="range-cooldown" min="400" max="2500" step="100" value="1000">
                         </div>
                     </div>
                     <div id="optical-error" class="error-text hidden"></div>
@@ -1347,7 +1352,7 @@
             };
 
             const STORAGE_SEQ_KEY = 'magic_eye_seq_final';
-            const STORAGE_CFG_KEY = 'magic_eye_cfg_v3';
+            const STORAGE_CFG_KEY = 'magic_eye_cfg_v4';
 
             const DEFAULT_SETTINGS = {
                 touchEnabled: true,
@@ -1358,10 +1363,10 @@
                 vibrateEnabled: true,
                 customText: '沒近視',
                 opticalEnabled: false,
-                opticalMode: 'coverOnly',    // 'coverOnly'（仿紅外線最穩） | 'waveAndCover'
+                opticalMode: 'coverOnly',    // 'coverOnly'（近距揮過／遮擋） | 'waveAndCover'
                 opticalTiming: 'onCover',    // 'onCover' | 'onUncover'
-                opticalSensitivity: 35,      // 10..80（數值越低越防誤觸）
-                cooldownMs: 1200,
+                opticalSensitivity: 50,      // 15..85（50 為黃金平衡）
+                cooldownMs: 1000,
                 flipEnabled: false,
                 shakeEnabled: false
             };
@@ -1778,11 +1783,11 @@
 
             function updateSensitivityLabel() {
                 const val = Number(settings.opticalSensitivity);
-                let text = '標準防誤觸';
-                if (val <= 22) text = '極低（需緊貼蓋黑）';
-                else if (val <= 42) text = '標準防誤觸';
-                else if (val <= 62) text = '中高（近距揮過）';
-                else text = '高（較靈敏）';
+                let text = '黃金平衡';
+                if (val <= 32) text = '防誤觸（需貼近）';
+                else if (val <= 58) text = '黃金平衡';
+                else if (val <= 74) text = '靈敏（近距輕揮）';
+                else text = '超靈敏';
                 labelSensitivity.textContent = `${text}（${val}%）`;
             }
 
@@ -1871,6 +1876,7 @@
             let opticalStream = null;
             let opticalTimer = null;
             let lumaBaseline = null;
+            let stdDevBaseline = null;
             let prevFrameGray = null;
             let warmupFrames = 0;
             let coverStreak = 0;
@@ -1894,7 +1900,7 @@
                             facingMode: 'user',
                             width: { ideal: 160 },
                             height: { ideal: 120 },
-                            frameRate: { ideal: 20 }
+                            frameRate: { ideal: 30 }
                         },
                         audio: false
                     });
@@ -1905,20 +1911,21 @@
                     await sensorVideo.play();
 
                     lumaBaseline = null;
+                    stdDevBaseline = null;
                     prevFrameGray = null;
                     warmupFrames = 0;
                     coverStreak = 0;
                     motionStreak = 0;
                     isCurrentlyCovered = false;
                     backstageTestCount = 0;
-                    testTriggerCountEl.textContent = '後台實測觸發：0 次（貼近遮住頂部前鏡頭測試）';
+                    testTriggerCountEl.textContent = '後台實測觸發：0 次（手從頂部前鏡頭揮過測試）';
                     opticalControls.classList.remove('hidden');
                     camBadge.className = 'badge green';
                     camBadge.textContent = '偵測中';
                     opticalStateLabel.className = 'badge green';
-                    opticalStateLabel.textContent = '待命（貼近測試）';
+                    opticalStateLabel.textContent = '待命（揮手測試）';
 
-                    opticalTimer = window.setInterval(sampleOpticalFrame, 50);
+                    opticalTimer = window.setInterval(sampleOpticalFrame, 35);
                     updateSensorSummary();
                     return true;
                 } catch (err) {
@@ -1941,6 +1948,7 @@
                 }
                 sensorVideo.srcObject = null;
                 lumaBaseline = null;
+                stdDevBaseline = null;
                 prevFrameGray = null;
                 warmupFrames = 0;
                 coverStreak = 0;
@@ -2013,7 +2021,7 @@
                         return;
                     }
 
-                    // 計算空間標準差（手貼近鏡頭即使被白螢幕打亮，畫面也會變成失焦平片，stdDev 極低）
+                    // 計算空間標準差（手靠近鏡頭 1–10cm 即使被白螢幕打亮，也會變成失焦糊片，stdDev 驟降）
                     let varSum = 0;
                     for (let p = 0; p < pixels; p++) {
                         const d = gray[p] - luma;
@@ -2021,7 +2029,7 @@
                     }
                     const stdDev = Math.sqrt(varSum / pixels);
 
-                    // 計算相鄰影格像素變化量 MAD（揮手瞬間不管變亮或變暗都會大幅飆高）
+                    // 計算相鄰影格像素變化量 MAD
                     let motion = 0;
                     if (prevFrameGray) {
                         let diffSum = 0;
@@ -2033,72 +2041,77 @@
                     prevFrameGray = gray;
 
                     if (lumaBaseline === null) {
-                        lumaBaseline = Math.max(luma, 15);
+                        lumaBaseline = Math.max(luma, 16);
+                        stdDevBaseline = Math.max(stdDev, 10);
                     }
 
-                    // 靈敏度映射（10..80）：大幅降低誤觸，需明確貼近遮擋或刻意揮手才觸發
-                    const sens = Math.min(80, Math.max(10, Number(settings.opticalSensitivity)));
-                    // 貼近遮擋比例：sens=10 -> 12%亮度(跌88%)、sens=35 -> 28%(跌72%)、sens=80 -> 58%(跌42%)
-                    const coverRatio = 0.12 + ((sens - 10) / 70) * 0.46;
-                    const minDrop = Math.max(12, 26 - sens * 0.16); // 至少要驟降這麼多絕對亮度，防止暗處雜訊誤觸
+                    // 黃金平衡靈敏度映射（15..85，預設 50）：
+                    // - 50% 時亮度驟降約 45% 立即觸發（自然揮手 3–10cm 輕鬆過線，慢速轉手機不誤觸）
+                    // - 30% 時需驟降約 62%（需貼近遮擋）
+                    // - 70% 時驟降約 28%（輕揮即觸）
+                    const sens = Math.min(85, Math.max(15, Number(settings.opticalSensitivity)));
+                    const coverRatio = 0.22 + ((sens - 15) / 70) * 0.62; // 15->0.22, 50->0.53, 70->0.71, 85->0.84
+                    const minDrop = Math.max(6, 20 - sens * 0.16);       // 50->12 絕對亮度差
                     const coverThreshold = Math.min(lumaBaseline - minDrop, Math.max(8, lumaBaseline * coverRatio));
-                    const recoverThreshold = Math.min(248, coverThreshold + Math.max(12, lumaBaseline * 0.18));
+                    const recoverThreshold = Math.min(248, coverThreshold + Math.max(8, lumaBaseline * 0.12));
 
-                    // 揮手動態門檻（僅「遠距揮手＋遮擋」模式使用）：sens=10 -> 58、sens=35 -> 43、sens=80 -> 18
-                    const motionThreshold = 58 - ((sens - 10) / 70) * 40;
+                    // 隔空揮手動態門檻（僅「隔空揮手＋遮擋」模式使用）：15->44, 50->26, 70->18, 85->13
+                    const motionThreshold = 44 - ((sens - 15) / 70) * 31;
 
-                    // 判定「貼近遮擋」：
-                    // 1) 明顯變暗跌破門檻（手貼近遮光），或
-                    // 2) 白螢幕反光貼近鏡頭造成整片失焦糊掉（stdDev < 4.5）且亮度大幅偏移
+                    // 判定「近距遮擋／揮過」：
+                    // 1) 瞬間變暗跌破門檻（手揮過擋光，單幀 35ms 即時判定，快速揮手不漏抓！）
                     const isDarkCovered = luma < coverThreshold;
-                    const isGlareCovered = stdDev < 4.5 && Math.abs(luma - lumaBaseline) > 24;
-                    const coveredNow = isDarkCovered || isGlareCovered;
+                    // 2) 白螢幕反光照亮手掌時：畫面瞬間失焦糊掉（stdDev 相對基準腰斬）且有明確亮度變化
+                    const blurRatio = 0.34 + ((sens - 15) / 70) * 0.24; // 50->0.46
+                    const isBlurCovered = (stdDev < Math.min(13, stdDevBaseline * blurRatio)) && (Math.abs(luma - lumaBaseline) > 8);
+                    const coveredNow = isDarkCovered || isBlurCovered;
 
-                    // 連續幀確認，過濾單幀自動曝光閃爍或輕微手抖
-                    coverStreak = coveredNow ? (coverStreak + 1) : 0;
                     motionStreak = (motion > motionThreshold) ? (motionStreak + 1) : 0;
-                    const confirmedCover = coverStreak >= 2;
-                    const confirmedWave = (motionStreak >= 2) || (motion > motionThreshold * 1.4);
+                    const confirmedWave = (motionStreak >= 2) || (motion > motionThreshold * 1.25);
 
                     // 更新後台即時監控條
                     if (!controlPanel.classList.contains('hidden')) {
-                        lumaValueEl.textContent = Math.round(luma);
-                        motionValueEl.textContent = Math.round(motion);
                         if (settings.opticalMode === 'waveAndCover') {
-                            const maxScale = 70;
+                            lumaValueEl.textContent = Math.round(motion);
+                            motionValueEl.textContent = Math.round(motionThreshold);
+                            const maxScale = 55;
                             const pct = Math.min(100, (motion / maxScale) * 100);
                             const threshPct = Math.min(100, (motionThreshold / maxScale) * 100);
                             meterBarFill.style.width = pct.toFixed(1) + '%';
                             meterThreshold.style.left = threshPct.toFixed(1) + '%';
-                            meterBarFill.classList.toggle('covered', confirmedWave || confirmedCover);
+                            meterBarFill.classList.toggle('covered', confirmedWave || coveredNow);
                         } else {
+                            lumaValueEl.textContent = Math.round(luma);
+                            motionValueEl.textContent = Math.round(Math.max(0, coverThreshold));
                             const pct = Math.min(100, (luma / 255) * 100);
                             const threshPct = Math.min(100, Math.max(0, (coverThreshold / 255) * 100));
                             meterBarFill.style.width = pct.toFixed(1) + '%';
                             meterThreshold.style.left = threshPct.toFixed(1) + '%';
-                            meterBarFill.classList.toggle('covered', confirmedCover);
+                            meterBarFill.classList.toggle('covered', coveredNow);
                         }
                     }
 
-                    // 模式 2（選用）：遠距揮手動態偵測（需連續兩幀或極強突變才觸發）
+                    // 模式 2（選用）：隔空揮手動態偵測
                     if (settings.opticalMode === 'waveAndCover' && confirmedWave) {
                         notifyOpticalTriggered('揮手偵測');
                     }
 
-                    // 貼近遮擋狀態機（需連續 2 幀 = 100ms 確認）
+                    // 近距揮過／遮擋狀態機（單幀即時觸發，不漏掉快速揮手）
                     if (!isCurrentlyCovered) {
-                        if (confirmedCover) {
+                        if (coveredNow) {
                             isCurrentlyCovered = true;
                             if (settings.opticalTiming === 'onCover') {
-                                notifyOpticalTriggered('遮擋偵測');
+                                notifyOpticalTriggered(isDarkCovered ? '遮光揮過' : '貼近失焦');
                             }
-                        } else if (!coveredNow) {
-                            // 僅在未遮擋時緩慢追蹤環境光基準線
-                            lumaBaseline = lumaBaseline * 0.96 + luma * 0.04;
-                            if (lumaBaseline < 18) lumaBaseline = 18;
+                        } else {
+                            // 較快吸收緩慢光線變化（約 0.35 秒跟上），讓轉動手機不誤觸、快速揮手有明顯落差
+                            lumaBaseline = lumaBaseline * 0.90 + luma * 0.10;
+                            if (lumaBaseline < 16) lumaBaseline = 16;
+                            stdDevBaseline = stdDevBaseline * 0.90 + stdDev * 0.10;
+                            if (stdDevBaseline < 8) stdDevBaseline = 8;
                         }
                     } else {
-                        const recovered = !isGlareCovered && luma > recoverThreshold;
+                        const recovered = !isBlurCovered && luma > recoverThreshold;
                         if (recovered) {
                             isCurrentlyCovered = false;
                             if (settings.opticalTiming === 'onUncover') {
@@ -2468,6 +2481,7 @@
                     return;
                 }
                 lumaBaseline = null;
+                stdDevBaseline = null;
                 prevFrameGray = null;
                 warmupFrames = 0;
                 coverStreak = 0;
@@ -2475,6 +2489,16 @@
                 isCurrentlyCovered = false;
                 backstageTestCount = 0;
                 testTriggerCountEl.textContent = '後台實測觸發：0 次（已重新校正）';
+            });
+
+            document.querySelectorAll('[data-sens-preset]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const v = parseInt(btn.dataset.sensPreset, 10);
+                    settings.opticalSensitivity = v;
+                    rangeSensitivity.value = v;
+                    updateSensitivityLabel();
+                    saveState();
+                });
             });
 
             document.querySelectorAll('[data-opt-mode]').forEach(btn => {
