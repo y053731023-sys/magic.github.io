@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14101f">
+<title>魔術小空間｜總入口</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;font-family:-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;background:radial-gradient(120% 60% at 50% 0%,#2b1b4d 0%,#14101f 55%);color:#f3efff;min-height:100vh}
+  header{padding:28px 20px 8px;text-align:center}
+  h1{margin:0;font-size:30px;letter-spacing:2px}
+  h1 .spark{color:#ffd166}
+  .sub{margin:8px 0 0;color:#b9aede;font-size:14px}
+  .wrap{max-width:720px;margin:0 auto;padding:16px 16px 48px}
+  .search{width:100%;padding:14px 16px;border-radius:14px;border:1px solid #463a6e;background:#1e1832;color:#fff;font-size:16px;outline:none}
+  .search:focus{border-color:#8b6ff0}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 4px}
+  .chip{padding:8px 14px;border-radius:999px;border:1px solid #463a6e;background:#1e1832;color:#cfc4f5;font-size:14px;cursor:pointer}
+  .chip.on{background:#6d4bd8;border-color:#6d4bd8;color:#fff;font-weight:700}
+  h2{font-size:17px;margin:26px 2px 12px;color:#ffd166;letter-spacing:1px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media(min-width:560px){.grid{grid-template-columns:1fr 1fr 1fr}}
+  .card{position:relative;display:block;text-decoration:none;color:inherit;background:linear-gradient(160deg,#241b40,#1a142e);border:1px solid #3a2f5e;border-radius:16px;padding:16px 14px 14px;transition:transform .12s,border-color .12s}
+  .card:active{transform:scale(.97)}
+  .card:hover{border-color:#8b6ff0}
+  .ico{font-size:30px;line-height:1}
+  .name{margin:10px 0 4px;font-weight:700;font-size:16px}
+  .desc{margin:0;color:#b9aede;font-size:13px;line-height:1.5}
+  .fav{position:absolute;top:8px;right:8px;border:none;background:none;font-size:19px;color:#5c4f8a;cursor:pointer;padding:4px}
+  .fav.on{color:#ffd166}
+  .empty{text-align:center;color:#8d80b8;padding:36px 0;display:none}
+  footer{text-align:center;color:#6f619e;font-size:12px;padding:0 20px 30px;line-height:1.7}
+</style>
+</head>
+<body>
+<header>
+  <h1><span class="spark">✦</span> 魔術小空間 <span class="spark">✦</span></h1>
+  <p class="sub">蔡金穠設計的魔術網頁總入口，點卡片直接開始演出</p>
+</header>
+<div class="wrap">
+  <input class="search" id="q" type="search" placeholder="搜尋魔術…（例如：預言、氣球、計算機）">
+  <div class="chips" id="chips"></div>
+  <div id="recentBox" style="display:none"><h2>🕐 最近開啟</h2><div class="grid" id="recent"></div></div>
+  <div id="list"></div>
+  <p class="empty" id="empty">找不到符合的魔術，換個關鍵字試試。</p>
+</div>
+<footer>私人魔術計算機（magicCalculator）不在公開入口內<br>星號收藏與最近開啟只存在這台裝置的瀏覽器</footer>
+<script>
+const BASE = "https://y053731023-sys.github.io/";
+const DATA = [
+  // 選牌強選
+  {cat:"選牌強選", ico:"👆", name:"多主題選牌", desc:"撲克牌／國旗／景點／美女圖滑動選牌", url:BASE+"one-touch/"},
+  {cat:"選牌強選", ico:"🎈", name:"造型氣球選牌", desc:"30 種造型氣球，親子場合", url:BASE+"BalloonForce/"},
+  {cat:"選牌強選", ico:"🛡️", name:"保險主題選牌", desc:"10 種保險卡片，業務場合", url:BASE+"-Insurance/"},
+  // 讀心預言
+  {cat:"讀心預言", ico:"🪟", name:"預言大師", desc:"開窗見預言風景，12 種背景", url:BASE+"viewprediction/%E9%A0%90%E8%A8%80%E5%A4%A7%E5%B8%AB.html"},
+  {cat:"讀心預言", ico:"🃏", name:"刮除預言牌", desc:"刮除畫面翻出預言牌", url:BASE+"wipingcard/"},
+  {cat:"讀心預言", ico:"🍓", name:"主題讀圖", desc:"水果／國家／動物讀心", url:BASE+"ReadingCard/"},
+  {cat:"讀心預言", ico:"🔮", name:"奧術讀心", desc:"心中想 1–63，符文讀出數字", url:"%E5%A5%A7%E8%A1%93%E8%AE%80%E5%BF%83.html"},
+  {cat:"讀心預言", ico:"💭", name:"心靈感應", desc:"記住圖案，讀出你想的符號", url:"mindreading.html"},
+  {cat:"讀心預言", ico:"♠️", name:"無敵預言術", desc:"在心裡選一張牌的讀心", url:"%E7%84%A1%E6%95%B5%E9%A0%90%E8%A8%80%E8%A1%93.html"},
+  // 仿真 App
+  {cat:"仿真App魔術", ico:"⏱️", name:"魔術碼錶", desc:"仿 iPhone 碼錶，時間與毫秒強選", url:BASE+"clock/"},
+  {cat:"仿真App魔術", ico:"🧮", name:"預言計算機", desc:"任意算式，結果正是預言數字", url:"predictioncal.html"},
+  {cat:"仿真App魔術", ico:"🔢", name:"魔術計算機", desc:"仿 iPhone 計算機強選", url:"calculator/calculator.html"},
+  {cat:"仿真App魔術", ico:"📱", name:"計算機 iPad 版", desc:"大螢幕版魔術計算機", url:"calculator/calculator-ipad1.0.html"},
+  // 互動演出
+  {cat:"互動演出", ico:"🏃", name:"AR 紙上逃跑", desc:"掃藍色牌背，小人跑進牌裡", url:BASE+"ARmagic/"},
+  {cat:"互動演出", ico:"🎨", name:"魔法著色板", desc:"觀眾著色，後台即時同步", url:BASE+"magic-coloring/"},
+  {cat:"互動演出", ico:"👁️", name:"魔術視力表", desc:"標準對數視力表，隔空感應", url:"eyestest.html"},
+  {cat:"互動演出", ico:"🎁", name:"禮物靈感", desc:"備忘錄外觀的禮物魔術", url:"giftlist.html"},
+  {cat:"互動演出", ico:"🎴", name:"Magicard", desc:"觸控／感應模式魔術牌", url:"Magicard/Magicard.html"},
+  {cat:"互動演出", ico:"🔲", name:"幻方", desc:"觀眾指定組合的幻方魔術", url:"square/square.html"}
+];
+const CATS = ["全部","收藏",...new Set(DATA.map(d=>d.cat))];
+let curCat = "全部";
+const favs = new Set(JSON.parse(localStorage.getItem("magicFavs")||"[]"));
+let recents = JSON.parse(localStorage.getItem("magicRecents")||"[]");
+
+function card(d){
+  const a=document.createElement("a"); a.className="card"; a.href=d.url;
+  a.innerHTML=`<button class="fav${favs.has(d.name)?" on":""}" aria-label="收藏">${favs.has(d.name)?"★":"☆"}</button>
+    <div class="ico">${d.ico}</div><p class="name">${d.name}</p><p class="desc">${d.desc}</p>`;
+  a.querySelector(".fav").addEventListener("click",e=>{
+    e.preventDefault(); e.stopPropagation();
+    favs.has(d.name)?favs.delete(d.name):favs.add(d.name);
+    localStorage.setItem("magicFavs",JSON.stringify([...favs])); render();
+  });
+  a.addEventListener("click",()=>{
+    recents=[d.name,...recents.filter(n=>n!==d.name)].slice(0,6);
+    localStorage.setItem("magicRecents",JSON.stringify(recents));
+  });
+  return a;
+}
+function render(){
+  const q=document.getElementById("q").value.trim();
+  const chips=document.getElementById("chips"); chips.innerHTML="";
+  CATS.forEach(c=>{
+    const b=document.createElement("button"); b.className="chip"+(c===curCat?" on":""); b.textContent=c;
+    b.onclick=()=>{curCat=c;render()}; chips.appendChild(b);
+  });
+  const list=document.getElementById("list"); list.innerHTML="";
+  let shown=0;
+  const cats = curCat==="全部" ? [...new Set(DATA.map(d=>d.cat))] : [curCat];
+  cats.forEach(c=>{
+    const items=DATA.filter(d=>(c==="收藏"?favs.has(d.name):d.cat===c) &&
+      (!q || (d.name+d.desc+d.cat).includes(q)));
+    if(!items.length) return;
+    const h=document.createElement("h2"); h.textContent=c==="收藏"?"⭐ 我的收藏":c; list.appendChild(h);
+    const g=document.createElement("div"); g.className="grid";
+    items.forEach(d=>g.appendChild(card(d))); list.appendChild(g);
+    shown+=items.length;
+  });
+  document.getElementById("empty").style.display=shown?"none":"block";
+  const rBox=document.getElementById("recentBox"), rGrid=document.getElementById("recent");
+  const rItems=recents.map(n=>DATA.find(d=>d.name===n)).filter(Boolean);
+  rBox.style.display=(!q&&curCat==="全部"&&rItems.length)?"block":"none";
+  rGrid.innerHTML=""; rItems.forEach(d=>rGrid.appendChild(card(d)));
+}
+document.getElementById("q").addEventListener("input",render);
+render();
+</script>
+</body>
+</html>
