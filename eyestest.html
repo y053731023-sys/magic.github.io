@@ -70,9 +70,11 @@
             padding-right: env(safe-area-inset-right);
             overflow: hidden;
             background: var(--bg-stage);
+            transition: background var(--chart-transition), box-shadow var(--chart-transition);
         }
 
         .chart-header {
+            position: relative;
             width: 100%;
             max-width: 720px;
             text-align: center;
@@ -96,6 +98,12 @@
             transition: opacity 0.15s ease, color var(--chart-transition);
         }
 
+        .title-char {
+            display: inline-block;
+            transition: transform var(--chart-transition), opacity var(--chart-transition), color var(--chart-transition);
+            will-change: transform;
+        }
+
         #main-title.pressing {
             opacity: 0.55;
         }
@@ -113,7 +121,7 @@
             height: 4px;
             background: var(--ink);
             width: 100%;
-            transition: background var(--chart-transition);
+            transition: background var(--chart-transition), transform var(--chart-transition);
         }
 
         .title-rule-sub {
@@ -121,7 +129,7 @@
             background: var(--ink);
             width: 100%;
             opacity: 0.85;
-            transition: background var(--chart-transition);
+            transition: background var(--chart-transition), transform var(--chart-transition);
         }
 
         .chart-viewport {
@@ -132,6 +140,7 @@
             align-items: center;
             justify-content: center;
             position: relative;
+            z-index: 2;
             overflow: hidden;
             padding: 4px 12px 8px;
         }
@@ -192,6 +201,7 @@
         }
 
         .e-glyph {
+            position: relative;
             display: inline-flex;
             align-items: center;
             justify-content: center;
@@ -258,43 +268,132 @@
             transform: scale(0.32) translateY(-10%);
         }
 
-        /* 炫彩模式 */
-        @keyframes rainbow-shift {
-            0% { filter: hue-rotate(0deg) saturate(1.15); }
-            100% { filter: hue-rotate(360deg) saturate(1.15); }
+        /* 全面炫彩視界（改用 CSS mask-image，100% 解決 iOS Safari SVG 漸層變黑問題） */
+        @keyframes rainbow-flow {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
         }
 
-        .rainbow-active #main-title {
-            background: linear-gradient(90deg, #ff1744, #ff9100, #00c853, #2979ff, #d500f9);
+        @keyframes rainbow-aura-spin {
+            0% { transform: translate(-50%, -50%) rotate(0deg) scale(1); }
+            50% { transform: translate(-50%, -50%) rotate(180deg) scale(1.12); }
+            100% { transform: translate(-50%, -50%) rotate(360deg) scale(1); }
+        }
+
+        .stage.rainbow-active {
+            background: linear-gradient(
+                135deg,
+                #ffd1e8 0%,
+                #ffe9b3 16%,
+                #c6ffe0 33%,
+                #bfeaff 50%,
+                #dfccff 67%,
+                #ffc4f2 84%,
+                #ffd1e8 100%
+            );
+            background-size: 320% 320%;
+            animation: rainbow-flow 5.5s ease-in-out infinite;
+            box-shadow:
+                inset 0 0 0 6px rgba(255, 255, 255, 0.55),
+                inset 0 0 44px rgba(255, 0, 128, 0.28),
+                inset 0 0 76px rgba(0, 180, 255, 0.26);
+        }
+
+        .stage.rainbow-active::before {
+            content: "";
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 150vmax;
+            height: 150vmax;
+            pointer-events: none;
+            z-index: 0;
+            background: conic-gradient(
+                from 0deg,
+                rgba(255, 23, 68, 0.22),
+                rgba(255, 145, 0, 0.22),
+                rgba(255, 234, 0, 0.20),
+                rgba(0, 230, 118, 0.22),
+                rgba(0, 212, 255, 0.24),
+                rgba(101, 31, 255, 0.22),
+                rgba(255, 0, 204, 0.22),
+                rgba(255, 23, 68, 0.22)
+            );
+            filter: blur(42px);
+            animation: rainbow-aura-spin 10s linear infinite;
+        }
+
+        .rainbow-active .title-char {
+            background: linear-gradient(110deg, #ff004c, #ff7b00, #d4b800, #00c853, #0091ff, #7c3aed, #ff00b8, #ff004c);
+            background-size: 300% 300%;
             -webkit-background-clip: text;
             background-clip: text;
             color: transparent;
-            animation: rainbow-shift 5s linear infinite;
+            -webkit-text-fill-color: transparent;
+            animation: rainbow-flow 3.2s linear infinite;
+            animation-delay: var(--rb-delay, 0s);
+            filter: drop-shadow(0 0 8px rgba(255, 255, 255, 0.9));
         }
 
         .rainbow-active .title-rule-main,
         .rainbow-active .title-rule-sub {
-            background: linear-gradient(90deg, #ff1744, #ff9100, #00c853, #2979ff, #d500f9);
-            animation: rainbow-shift 5s linear infinite;
-        }
-
-        .rainbow-active .e-glyph svg path {
-            fill: url(#rainbow-grad);
+            background: linear-gradient(90deg, #ff004c, #ff8800, #ffd500, #00e676, #00c8ff, #651fff, #ff00cc, #ff004c);
+            background-size: 300% 300%;
+            animation: rainbow-flow 2.8s linear infinite;
+            box-shadow: 0 0 12px rgba(255, 255, 255, 0.85);
         }
 
         .rainbow-active .e-glyph {
-            animation: rainbow-shift 5s linear infinite;
+            filter:
+                drop-shadow(0 0 6px rgba(255, 255, 255, 0.92))
+                drop-shadow(0 3px 10px rgba(109, 40, 217, 0.28));
+        }
+
+        .rainbow-active .e-glyph svg {
+            opacity: 0;
+        }
+
+        .rainbow-active .e-glyph::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(125deg, #ff004c, #ff7b00, #ffea00, #00e676, #00c8ff, #5b21ff, #ff00c8, #ff004c);
+            background-size: 320% 320%;
+            animation: rainbow-flow 2.8s linear infinite;
+            animation-delay: var(--rb-delay, 0s);
+            -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 5 5'%3E%3Cpath d='M0 0h5v1H1v1h4v1H1v1h4v1H0z' fill='%23000'/%3E%3C/svg%3E");
+            mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 5 5'%3E%3Cpath d='M0 0h5v1H1v1h4v1H1v1h4v1H0z' fill='%23000'/%3E%3C/svg%3E");
+            -webkit-mask-size: contain;
+            mask-size: contain;
+            -webkit-mask-repeat: no-repeat;
+            mask-repeat: no-repeat;
+            -webkit-mask-position: center;
+            mask-position: center;
         }
 
         .rainbow-active .e-text-char {
-            background: linear-gradient(135deg, #ff1744, #ff9100, #00c853, #2979ff, #d500f9);
+            background: linear-gradient(135deg, #ff004c, #ff7b00, #00c853, #0091ff, #d500f9);
+            background-size: 280% 280%;
             -webkit-background-clip: text;
             background-clip: text;
             color: transparent;
+            -webkit-text-fill-color: transparent;
+            animation: rainbow-flow 3s linear infinite;
         }
 
         .rainbow-active .row-acuity {
-            color: #7c3aed;
+            opacity: 1;
+            font-weight: 900;
+            background: linear-gradient(90deg, #ff0055, #ff8800, #00b85c, #0088ff, #a800ff, #ff0055);
+            background-size: 260% 260%;
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            -webkit-text-fill-color: transparent;
+            animation: rainbow-flow 3.2s linear infinite;
+            animation-delay: var(--rb-delay, 0s);
+            filter: drop-shadow(0 0 5px rgba(255, 255, 255, 0.95));
         }
 
         /* ===== 隱蔽觸控區 ===== */
@@ -992,22 +1091,9 @@
     <video id="sensor-video" playsinline webkit-playsinline muted autoplay></video>
     <canvas id="sensor-canvas" width="16" height="12" class="hidden"></canvas>
 
-    <!-- 全域共用 SVG 漸層定義（給炫彩視界用） -->
-    <svg width="0" height="0" style="position:absolute;" aria-hidden="true">
-        <defs>
-            <linearGradient id="rainbow-grad" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stop-color="#ff1744"/>
-                <stop offset="25%" stop-color="#ff9100"/>
-                <stop offset="50%" stop-color="#00c853"/>
-                <stop offset="75%" stop-color="#2979ff"/>
-                <stop offset="100%" stop-color="#d500f9"/>
-            </linearGradient>
-        </defs>
-    </svg>
-
     <main class="stage" id="stage">
         <header id="header-container" class="chart-header">
-            <h1 id="main-title" title="長按 1.2 秒進入配置後台">標準對數視力表</h1>
+            <h1 id="main-title" title="長按 1.2 秒進入配置後台"><span class="title-char" style="--rb-delay:-0.0s">標</span><span class="title-char" style="--rb-delay:-0.25s">準</span><span class="title-char" style="--rb-delay:-0.5s">對</span><span class="title-char" style="--rb-delay:-0.75s">數</span><span class="title-char" style="--rb-delay:-1.0s">視</span><span class="title-char" style="--rb-delay:-1.25s">力</span><span class="title-char" style="--rb-delay:-1.5s">表</span></h1>
             <div class="title-rule" aria-hidden="true">
                 <div id="title-line-main" class="title-rule-main"></div>
                 <div id="title-line-sub" class="title-rule-sub"></div>
@@ -1490,10 +1576,12 @@
 
                     const leftAcuity = document.createElement('span');
                     leftAcuity.className = 'row-acuity row-acuity-left';
+                    leftAcuity.style.setProperty('--rb-delay', `${-(rowIndex * 0.28).toFixed(2)}s`);
                     leftAcuity.textContent = row.log;
 
                     const rightAcuity = document.createElement('span');
                     rightAcuity.className = 'row-acuity row-acuity-right';
+                    rightAcuity.style.setProperty('--rb-delay', `${-(rowIndex * 0.28 + 0.6).toFixed(2)}s`);
                     rightAcuity.textContent = row.dec;
 
                     const itemsWrap = document.createElement('div');
@@ -1509,6 +1597,7 @@
                         const glyph = document.createElement('div');
                         glyph.className = 'e-glyph';
                         glyph.dataset.dir = dir;
+                        glyph.style.setProperty('--rb-delay', `${-(rowIndex * 0.24 + colIndex * 0.16).toFixed(2)}s`);
                         glyph.innerHTML = createESvg();
                         glyph.style.transform = `rotate(${ROTATION_DEG[dir]}deg)`;
 
@@ -1529,25 +1618,44 @@
                 });
             }
 
-            function generateScrambleTransforms(count) {
-                const list = [];
-                for (let i = 0; i < count; i++) {
-                    const r = (Math.random() - 0.5) * 240;
-                    const tx = (Math.random() - 0.5) * 70;
-                    const ty = (Math.random() - 0.5) * 55;
-                    const skX = (Math.random() - 0.5) * 70;
-                    const skY = (Math.random() - 0.5) * 70;
-                    const s = 0.45 + Math.random() * 0.75;
-                    const op = 0.45 + Math.random() * 0.55;
-                    list.push({
-                        transform: `translate(${tx.toFixed(1)}px, ${ty.toFixed(1)}px) rotate(${r.toFixed(1)}deg) skew(${skX.toFixed(1)}deg, ${skY.toFixed(1)}deg) scale(${s.toFixed(2)})`,
+            function generateScrambleTransforms(otherCount, acuityCount, titleCharCount) {
+                const rand = (min, max) => min + Math.random() * (max - min);
+                const others = [];
+                for (let i = 0; i < otherCount; i++) {
+                    const r = rand(-210, 210);
+                    const tx = rand(-34, 34); // vw 單位，直接打破原本排隊金字塔結構
+                    const ty = rand(-15, 15); // dvh 單位，上下大幅四散重疊
+                    const skX = rand(-46, 46);
+                    const skY = rand(-38, 38);
+                    const sx = rand(0.32, 1.78);
+                    const sy = rand(0.32, 1.88);
+                    const op = rand(0.55, 1.0);
+                    others.push({
+                        transform: `translate(${tx.toFixed(1)}vw, ${ty.toFixed(1)}dvh) rotate(${r.toFixed(1)}deg) skew(${skX.toFixed(1)}deg, ${skY.toFixed(1)}deg) scale(${sx.toFixed(2)}, ${sy.toFixed(2)})`,
                         opacity: op.toFixed(2)
                     });
                 }
-                return {
-                    target: `rotate(${((Math.random() - 0.5) * 55).toFixed(1)}deg) skew(${((Math.random() - 0.5) * 28).toFixed(1)}deg) scale(0.82)`,
-                    others: list
-                };
+
+                // 最大的 E 也大幅歪斜、位移、拉扯變形
+                const targetDir = Math.random() < 0.5 ? -1 : 1;
+                const target = `translate(${rand(-11, 11).toFixed(1)}vw, ${rand(-3.5, 4.5).toFixed(1)}dvh) rotate(${(targetDir * rand(28, 72)).toFixed(1)}deg) skew(${rand(-30, 30).toFixed(1)}deg, ${rand(-22, 22).toFixed(1)}deg) scale(${rand(0.68, 1.12).toFixed(2)}, ${rand(0.62, 1.18).toFixed(2)})`;
+
+                // 兩側視力刻度全部歪掉亂飛
+                const acuities = [];
+                for (let i = 0; i < acuityCount; i++) {
+                    acuities.push(`translateY(-50%) translate(${rand(-18, 18).toFixed(1)}px, ${rand(-26, 26).toFixed(1)}px) rotate(${rand(-140, 140).toFixed(1)}deg) skew(${rand(-32, 32).toFixed(1)}deg) scale(${rand(0.7, 1.45).toFixed(2)})`);
+                }
+
+                // 標題「標準對數視力表」逐字歪斜高低錯落
+                const titleChars = [];
+                for (let i = 0; i < titleCharCount; i++) {
+                    titleChars.push(`translate(${rand(-8, 8).toFixed(1)}px, ${rand(-12, 12).toFixed(1)}px) rotate(${rand(-36, 36).toFixed(1)}deg) skew(${rand(-22, 22).toFixed(1)}deg) scale(${rand(0.75, 1.25).toFixed(2)})`);
+                }
+
+                const ruleMain = `translateY(${rand(-5, 5).toFixed(1)}px) rotate(${rand(-5.5, 5.5).toFixed(1)}deg) skewX(${rand(-35, 35).toFixed(1)}deg)`;
+                const ruleSub = `translateY(${rand(-4, 6).toFixed(1)}px) rotate(${rand(-6.5, 6.5).toFixed(1)}deg) scaleX(${rand(0.78, 1.08).toFixed(2)})`;
+
+                return { target, others, acuities, titleChars, ruleMain, ruleSub };
             }
 
             function setTargetAsText(glyph, text) {
@@ -1565,11 +1673,20 @@
                 const effId = customSequence.length > 0 ? customSequence[currentStepIndex] : 0;
                 const targetE = document.getElementById('target-e');
                 const otherEs = document.querySelectorAll('.other-e');
+                const acuityEls = document.querySelectorAll('.row-acuity');
+                const titleChars = document.querySelectorAll('.title-char');
+                const titleLineMain = document.getElementById('title-line-main');
+                const titleLineSub = document.getElementById('title-line-sub');
 
                 // 重置所有狀態
                 stage.classList.remove('rainbow-active');
                 headerContainer.className = 'chart-header';
                 chartContainer.className = '';
+
+                if (titleLineMain) titleLineMain.style.transform = '';
+                if (titleLineSub) titleLineSub.style.transform = '';
+                titleChars.forEach(el => { el.style.transform = ''; });
+                acuityEls.forEach(el => { el.style.transform = ''; });
 
                 if (targetE) {
                     if (!targetE.querySelector('svg')) {
@@ -1607,12 +1724,20 @@
                     chartContainer.classList.add('fx-astigmatism');
                 } else if (effId === 7) {
                     if (!scrambleCache || reseedScramble || scrambleCache.others.length !== otherEs.length) {
-                        scrambleCache = generateScrambleTransforms(otherEs.length);
+                        scrambleCache = generateScrambleTransforms(otherEs.length, acuityEls.length, titleChars.length);
                     }
                     otherEs.forEach((el, i) => {
                         el.style.transform = scrambleCache.others[i].transform;
                         el.style.opacity = scrambleCache.others[i].opacity;
                     });
+                    acuityEls.forEach((el, i) => {
+                        if (scrambleCache.acuities[i]) el.style.transform = scrambleCache.acuities[i];
+                    });
+                    titleChars.forEach((el, i) => {
+                        if (scrambleCache.titleChars[i]) el.style.transform = scrambleCache.titleChars[i];
+                    });
+                    if (titleLineMain) titleLineMain.style.transform = scrambleCache.ruleMain;
+                    if (titleLineSub) titleLineSub.style.transform = scrambleCache.ruleSub;
                     if (targetE) targetE.style.transform = scrambleCache.target;
                 } else if (effId === 8) {
                     chartContainer.classList.add('fx-zoom-huge');
