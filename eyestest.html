@@ -719,6 +719,11 @@
             padding: 6px 2px;
         }
 
+        #sequence-display.is-dragging {
+            touch-action: none;
+            overflow: hidden;
+        }
+
         .seq-chip {
             display: inline-flex;
             align-items: center;
@@ -730,8 +735,11 @@
             background: #ffffff;
             color: var(--ink);
             border: 1px solid #d1d5db;
-            cursor: pointer;
-            transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+            cursor: grab;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+            transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
         }
 
         .seq-chip.current {
@@ -745,6 +753,32 @@
             color: var(--warning);
             border-color: #f59e0b;
             box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.22);
+        }
+
+        .seq-chip.dragging-placeholder {
+            opacity: 0.28;
+            border: 1.5px dashed var(--primary);
+            background: var(--primary-soft);
+            color: var(--primary);
+        }
+
+        .seq-drag-ghost {
+            position: fixed;
+            z-index: 999;
+            pointer-events: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 6px 10px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 800;
+            background: var(--primary);
+            color: #ffffff;
+            border: 1px solid var(--primary);
+            box-shadow: 0 12px 28px rgba(26, 86, 219, 0.36);
+            transform: scale(1.08);
+            white-space: nowrap;
         }
 
         .seq-num {
@@ -1179,7 +1213,7 @@
             <div id="tab-sequence" class="tab-pane active">
                 <div class="card-box">
                     <div class="card-head">
-                        <span class="card-label">觸發流程（點步驟可編輯）</span>
+                        <span class="card-label">觸發流程（長按拖曳排序）</span>
                         <div class="mini-actions">
                             <button id="btn-preset-classic" class="link-btn blue">經典</button>
                             <button id="btn-preset-fun" class="link-btn gray">進階</button>
@@ -1375,10 +1409,10 @@
                     <div class="setting-row">
                         <div class="setting-meta">
                             <div class="setting-title">流程結束後循環</div>
-                            <div class="setting-desc">關閉時停在最後一個高潮效果，避免重複觸發露餡。</div>
+                            <div class="setting-desc">預設關閉：執行到最後一步後自動結束並關閉螢幕觸控、搖動／翻蓋與鏡頭偵測（僅長按標題 1.2 秒可回後台）。</div>
                         </div>
                         <label class="switch">
-                            <input type="checkbox" id="toggle-loop" checked>
+                            <input type="checkbox" id="toggle-loop">
                             <span class="slider-track"></span>
                         </label>
                     </div>
@@ -1473,12 +1507,12 @@
             };
 
             const STORAGE_SEQ_KEY = 'magic_eye_seq_final';
-            const STORAGE_CFG_KEY = 'magic_eye_cfg_v4';
+            const STORAGE_CFG_KEY = 'magic_eye_cfg_v5';
 
             const DEFAULT_SETTINGS = {
                 touchEnabled: true,
                 instantMode: false,
-                loopSequence: true,
+                loopSequence: false,
                 showAcuity: true,
                 showStealth: true,
                 vibrateEnabled: true,
@@ -1846,9 +1880,20 @@
                 renderStealthIndicator();
             }
 
-            // ===== 5. 步驟切換核心（含冷卻、防重覆、震動回饋） =====
+            // ===== 5. 步驟切換核心（含冷卻、防重覆、終點自動鎖定關閉感應器） =====
+            function finishPerformanceLock() {
+                magicMode = false;
+                zoneLeft.classList.add('hidden');
+                zoneRight.classList.add('hidden');
+                stealthIndicator.classList.add('hidden');
+                stopOpticalSensor();
+                pauseMotionListeners();
+                lastGravity = null;
+                faceDownSince = 0;
+            }
+
             function advanceStep(delta, source) {
-                if (customSequence.length === 0) return false;
+                if (!magicMode || customSequence.length === 0) return false;
 
                 // 感應器共用冷卻防連觸（手動觸控不限制冷卻以便即時補救）
                 if (source !== 'touch' && source !== 'keyboard') {
@@ -1866,13 +1911,22 @@
 
                 currentStepIndex = nextIdx;
                 const nextEff = customSequence[currentStepIndex];
+                const reachedFinal = !settings.loopSequence && (currentStepIndex === customSequence.length - 1);
+
+                // 若抵達最後一步且未開啟循環：立即結束表演並關閉所有觸控、搖動／翻蓋與鏡頭偵測
+                if (reachedFinal) {
+                    finishPerformanceLock();
+                }
+
                 updateVisuals(nextEff === 7);
 
                 if (settings.vibrateEnabled && navigator.vibrate) {
-                    try { navigator.vibrate(25); } catch (_) {}
+                    try { navigator.vibrate(reachedFinal ? [20, 45, 35] : 25); } catch (_) {}
                 }
 
-                flashStealthSensorDot();
+                if (!reachedFinal) {
+                    flashStealthSensorDot();
+                }
                 return true;
             }
 
@@ -1903,7 +1957,156 @@
                 setTimeout(() => sDot.classList.remove('triggered'), 260);
             }
 
-            // ===== 6. 後台 UI 繪製 =====
+            // ===== 6. 後台 UI 繪製（支援長按拖曳調整流程順序） =====
+            let chipDragState = null;
+            let suppressChipClick = false;
+
+            function startChipHold(e, idx, chipEl) {
+                if (e.button && e.button !== 0) return;
+                if (e.target && e.target.closest('.seq-del')) return;
+                if (customSequence.length < 2) return;
+
+                const startX = e.clientX;
+                const startY = e.clientY;
+                const rect = chipEl.getBoundingClientRect();
+                const offsetX = startX - rect.left;
+                const offsetY = startY - rect.top;
+
+                const state = {
+                    active: false,
+                    idx,
+                    chipEl,
+                    pointerId: e.pointerId,
+                    startX,
+                    startY,
+                    offsetX,
+                    offsetY,
+                    ghost: null,
+                    timer: null
+                };
+                chipDragState = state;
+
+                state.timer = setTimeout(() => {
+                    if (chipDragState !== state) return;
+                    state.active = true;
+                    suppressChipClick = true;
+                    editingIndex = -1;
+                    currentStepIndex = state.idx;
+
+                    if (navigator.vibrate) {
+                        try { navigator.vibrate(20); } catch (_) {}
+                    }
+
+                    const ghost = document.createElement('div');
+                    ghost.className = 'seq-drag-ghost';
+                    const effId = customSequence[state.idx];
+                    ghost.innerHTML = `<span class="seq-num">${state.idx + 1}.</span> ${EFFECT_NAMES[effId] || '未知'}`;
+                    ghost.style.left = `${rect.left}px`;
+                    ghost.style.top = `${rect.top}px`;
+                    document.body.appendChild(ghost);
+                    state.ghost = ghost;
+
+                    // 保留原始 DOM 節點（不清空 innerHTML），避免 iOS Safari 中斷觸控拖曳
+                    state.chipEl.classList.remove('current', 'editing');
+                    state.chipEl.classList.add('dragging-placeholder');
+                    sequenceDisplay.classList.add('is-dragging');
+                }, 240);
+
+                window.addEventListener('pointermove', onChipPointerMove);
+                window.addEventListener('touchmove', onChipTouchMoveBlock, { passive: false });
+                window.addEventListener('pointerup', onChipPointerEnd);
+                window.addEventListener('pointercancel', onChipPointerEnd);
+            }
+
+            function onChipTouchMoveBlock(e) {
+                if (chipDragState && chipDragState.active) {
+                    e.preventDefault();
+                }
+            }
+
+            function updateChipNumbersInPlace() {
+                const chips = sequenceDisplay.querySelectorAll('.seq-chip');
+                chips.forEach((el, i) => {
+                    const numEl = el.querySelector('.seq-num');
+                    if (numEl) numEl.textContent = `${i + 1}.`;
+                });
+            }
+
+            function onChipPointerMove(e) {
+                const state = chipDragState;
+                if (!state || e.pointerId !== state.pointerId) return;
+
+                if (!state.active) {
+                    // 長按尚未啟動前若滑動超過 8px，取消拖曳讓使用者正常捲動
+                    if (Math.hypot(e.clientX - state.startX, e.clientY - state.startY) > 8) {
+                        cleanupChipDrag(false);
+                    }
+                    return;
+                }
+
+                if (state.ghost) {
+                    state.ghost.style.left = `${e.clientX - state.offsetX}px`;
+                    state.ghost.style.top = `${e.clientY - state.offsetY}px`;
+                }
+
+                // 依照手指位置即時尋找目標步驟，直接搬移 DOM 節點換位（不重繪 innerHTML）
+                const chips = Array.from(sequenceDisplay.querySelectorAll('.seq-chip'));
+                let targetIdx = -1;
+                for (let i = 0; i < chips.length; i++) {
+                    const r = chips[i].getBoundingClientRect();
+                    if (e.clientX >= r.left - 8 && e.clientX <= r.right + 8 && e.clientY >= r.top - 8 && e.clientY <= r.bottom + 8) {
+                        targetIdx = i;
+                        break;
+                    }
+                }
+
+                if (targetIdx !== -1 && targetIdx !== state.idx) {
+                    const targetEl = chips[targetIdx];
+                    if (targetIdx < state.idx) {
+                        sequenceDisplay.insertBefore(state.chipEl, targetEl);
+                    } else {
+                        sequenceDisplay.insertBefore(state.chipEl, targetEl.nextSibling);
+                    }
+
+                    const [moved] = customSequence.splice(state.idx, 1);
+                    customSequence.splice(targetIdx, 0, moved);
+                    state.idx = targetIdx;
+                    currentStepIndex = targetIdx;
+
+                    updateChipNumbersInPlace();
+                    if (state.ghost) {
+                        state.ghost.innerHTML = `<span class="seq-num">${targetIdx + 1}.</span> ${EFFECT_NAMES[moved] || '未知'}`;
+                    }
+                }
+            }
+
+            function onChipPointerEnd(e) {
+                const state = chipDragState;
+                if (!state || e.pointerId !== state.pointerId) return;
+                const wasDragging = state.active;
+                cleanupChipDrag(wasDragging);
+            }
+
+            function cleanupChipDrag(didDrag) {
+                const state = chipDragState;
+                if (!state) return;
+                clearTimeout(state.timer);
+                if (state.ghost) state.ghost.remove();
+                if (state.chipEl) state.chipEl.classList.remove('dragging-placeholder');
+                sequenceDisplay.classList.remove('is-dragging');
+                window.removeEventListener('pointermove', onChipPointerMove);
+                window.removeEventListener('touchmove', onChipTouchMoveBlock);
+                window.removeEventListener('pointerup', onChipPointerEnd);
+                window.removeEventListener('pointercancel', onChipPointerEnd);
+                chipDragState = null;
+
+                if (didDrag) {
+                    updateVisuals();
+                    saveState();
+                    setTimeout(() => { suppressChipClick = false; }, 100);
+                }
+            }
+
             function renderSequenceUI() {
                 sequenceDisplay.innerHTML = '';
                 footerStep.textContent = customSequence.length ? (currentStepIndex + 1) : 0;
@@ -1926,16 +2129,24 @@
                     return;
                 }
 
+                const activeDragIdx = (chipDragState && chipDragState.active) ? chipDragState.idx : -1;
+
                 customSequence.forEach((effId, idx) => {
                     const chip = document.createElement('div');
-                    chip.className = 'seq-chip' +
-                        (idx === editingIndex ? ' editing' : idx === currentStepIndex ? ' current' : '');
+                    let cls = 'seq-chip';
+                    if (idx === activeDragIdx) cls += ' dragging-placeholder';
+                    else if (idx === editingIndex) cls += ' editing';
+                    else if (idx === currentStepIndex) cls += ' current';
+                    chip.className = cls;
 
                     const label = document.createElement('span');
                     label.innerHTML = `<span class="seq-num">${idx + 1}.</span> ${EFFECT_NAMES[effId] || '未知'}`;
                     chip.appendChild(label);
 
+                    chip.addEventListener('contextmenu', (e) => e.preventDefault());
+                    chip.addEventListener('pointerdown', (e) => startChipHold(e, idx, chip));
                     chip.addEventListener('click', () => {
+                        if (suppressChipClick) return;
                         currentStepIndex = idx;
                         editingIndex = (editingIndex === idx) ? -1 : idx;
                         updateVisuals(effId === 7);
@@ -2382,12 +2593,22 @@
                 return true;
             }
 
-            function stopMotionIfUnused() {
-                if (!settings.flipEnabled && !settings.shakeEnabled && motionListening) {
+            function pauseMotionListeners() {
+                if (motionListening) {
                     window.removeEventListener('devicemotion', onDeviceMotion);
                     window.removeEventListener('deviceorientation', onDeviceOrientation);
                     motionListening = false;
                     lastGravity = null;
+                    faceDownSince = 0;
+                }
+                updateMotionBadges();
+                updateSensorSummary();
+            }
+
+            function stopMotionIfUnused() {
+                if (!settings.flipEnabled && !settings.shakeEnabled) {
+                    pauseMotionListeners();
+                    return;
                 }
                 updateMotionBadges();
                 updateSensorSummary();
@@ -2476,6 +2697,7 @@
                 controlPanel.classList.remove('hidden');
                 firstHint.classList.add('hidden');
                 releaseWakeLock();
+                applySettingsToUI();
                 updateVisuals();
             }
 
@@ -2488,15 +2710,18 @@
             async function enterMagicMode() {
                 if (customSequence.length === 0) return;
 
-                // 若使用者勾選了感應器但尚未實際啟動（例如重載頁面後），在這裡趁使用者點擊啟動
-                if (settings.opticalEnabled && !opticalStream) {
-                    await startOpticalSensor();
-                }
-                if ((settings.flipEnabled || settings.shakeEnabled) && !motionListening) {
-                    await ensureMotionPermission();
+                const singleStepLocked = !settings.loopSequence && customSequence.length === 1;
+
+                // 若超過 1 步或有開啟循環，趁使用者點擊啟動已勾選的感應器
+                if (!singleStepLocked) {
+                    if (settings.opticalEnabled && !opticalStream) {
+                        await startOpticalSensor();
+                    }
+                    if ((settings.flipEnabled || settings.shakeEnabled) && !motionListening) {
+                        await ensureMotionPermission();
+                    }
                 }
 
-                magicMode = true;
                 currentStepIndex = 0;
                 editingIndex = -1;
                 lastGravity = null;
@@ -2507,12 +2732,17 @@
                 controlPanel.classList.add('hidden');
                 firstHint.classList.add('hidden');
 
-                if (settings.touchEnabled) {
-                    zoneLeft.classList.remove('hidden');
-                    zoneRight.classList.remove('hidden');
+                if (singleStepLocked) {
+                    finishPerformanceLock();
                 } else {
-                    zoneLeft.classList.add('hidden');
-                    zoneRight.classList.add('hidden');
+                    magicMode = true;
+                    if (settings.touchEnabled) {
+                        zoneLeft.classList.remove('hidden');
+                        zoneRight.classList.remove('hidden');
+                    } else {
+                        zoneLeft.classList.add('hidden');
+                        zoneRight.classList.add('hidden');
+                    }
                 }
 
                 requestWakeLock();
