@@ -3,11 +3,18 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <meta name="description" content="標準對數視力表互動魔術工具，支援隔空遮擋感應、翻轉偵測、藍牙遙控與自訂表演流程。">
+    <meta name="description" content="EyeTest 標準對數視力表檢測工具，支援離線 PWA 與原生硬體感應。">
+    <meta name="application-name" content="EyeTest">
     <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="EyeTest">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
-    <title>標準對數視力表</title>
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 7'%3E%3Crect width='7' height='7' rx='1.2' fill='%23ffffff'/%3E%3Cpath d='M1 1h5v1H2v1h4v1H2v1h4v1H1z' fill='%230b0c0e'/%3E%3C/svg%3E">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#ffffff">
+    <title>EyeTest</title>
+    <link rel="manifest" href="./eyestest-manifest.webmanifest">
+    <link rel="apple-touch-icon" sizes="180x180" href="./eyestest-assets/icon-180.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="./eyestest-assets/icon-192.png">
+    <link rel="icon" type="image/svg+xml" href="./eyestest-assets/icon.svg">
     <style>
         :root {
             --bg-stage: #ffffff;
@@ -1271,7 +1278,23 @@
                                 原生紅外線近接感應器
                                 <span id="native-ir-badge" class="badge gray">檢測中</span>
                             </div>
-                            <div class="setting-desc" id="native-ir-desc">若裝置與瀏覽器開放 ProximitySensor，將自動優先啟用。</div>
+                            <div class="setting-desc" id="native-ir-desc">原生 App（iOS／Android）將自動啟用實體紅外線距離感應器，零鏡頭綠點、暗室也精準。</div>
+                        </div>
+                        <label class="switch hidden" id="native-ir-toggle-wrap">
+                            <input type="checkbox" id="toggle-native-ir" checked>
+                            <span class="slider-track"></span>
+                        </label>
+                    </div>
+
+                    <div id="native-ir-controls" class="hidden" style="padding-bottom: 10px; border-bottom: 1px solid var(--border); margin-bottom: 2px;">
+                        <div class="range-row" style="margin-top:4px;">
+                            <div class="range-row-top">
+                                <span>實體紅外線觸發時機</span>
+                            </div>
+                            <div class="segmented">
+                                <button class="seg-btn active" data-ir-timing="onNear">手靠近瞬間切換（推薦）</button>
+                                <button class="seg-btn" data-ir-timing="onFar">手移開瞬間切換</button>
+                            </div>
                         </div>
                     </div>
 
@@ -1451,6 +1474,13 @@
                     </div>
                 </div>
 
+                <div class="info-banner" id="app-mode-banner" style="margin-bottom:10px;">
+                    <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                        <span id="app-mode-text"><b>EyeTest 桌面 App：</b>iPhone Safari 點底部分享按鈕 →「加入主畫面」，即可變成全螢幕離線 App。</span>
+                        <button id="btn-pwa-install" type="button" class="link-btn blue hidden">安裝 App</button>
+                    </div>
+                </div>
+
                 <div class="info-banner" style="margin-bottom:0;">
                     <b>操作秘訣：</b><br>
                     • <b>長按上方「標準對數視力表」1.2 秒</b>即可隨時回到後台。<br>
@@ -1517,6 +1547,8 @@
                 showStealth: true,
                 vibrateEnabled: true,
                 customText: '沒近視',
+                nativeIrEnabled: true,
+                nativeIrTiming: 'onNear',    // 'onNear' | 'onFar'
                 opticalEnabled: false,
                 opticalMode: 'coverOnly',    // 'coverOnly'（近距揮過／遮擋） | 'waveAndCover'
                 opticalTiming: 'onCover',    // 'onCover' | 'onUncover'
@@ -1565,6 +1597,10 @@
             const sensorCtx = sensorCanvas.getContext('2d', { willReadFrequently: true });
             const nativeIrBadge = document.getElementById('native-ir-badge');
             const nativeIrDesc = document.getElementById('native-ir-desc');
+            const nativeIrToggleWrap = document.getElementById('native-ir-toggle-wrap');
+            const nativeIrControls = document.getElementById('native-ir-controls');
+            const appModeText = document.getElementById('app-mode-text');
+            const btnPwaInstall = document.getElementById('btn-pwa-install');
             const camBadge = document.getElementById('cam-badge');
             const opticalControls = document.getElementById('optical-controls');
             const opticalError = document.getElementById('optical-error');
@@ -1886,6 +1922,7 @@
                 zoneLeft.classList.add('hidden');
                 zoneRight.classList.add('hidden');
                 stealthIndicator.classList.add('hidden');
+                stopNativeIr();
                 stopOpticalSensor();
                 pauseMotionListeners();
                 lastGravity = null;
@@ -2180,6 +2217,7 @@
                 document.getElementById('toggle-acuity').checked = settings.showAcuity;
                 document.getElementById('toggle-stealth').checked = settings.showStealth;
                 document.getElementById('toggle-vibrate').checked = settings.vibrateEnabled;
+                document.getElementById('toggle-native-ir').checked = settings.nativeIrEnabled;
                 document.getElementById('toggle-optical').checked = settings.opticalEnabled;
                 document.getElementById('toggle-flip').checked = settings.flipEnabled;
                 document.getElementById('toggle-shake').checked = settings.shakeEnabled;
@@ -2193,12 +2231,19 @@
                 rangeCooldown.value = settings.cooldownMs;
                 labelCooldown.textContent = (settings.cooldownMs / 1000).toFixed(1) + ' 秒';
 
+                document.querySelectorAll('[data-ir-timing]').forEach(btn => {
+                    btn.classList.toggle('active', btn.dataset.irTiming === settings.nativeIrTiming);
+                });
                 document.querySelectorAll('[data-opt-mode]').forEach(btn => {
                     btn.classList.toggle('active', btn.dataset.optMode === settings.opticalMode);
                 });
                 document.querySelectorAll('[data-opt-timing]').forEach(btn => {
                     btn.classList.toggle('active', btn.dataset.optTiming === settings.opticalTiming);
                 });
+
+                if (capacitorIrPlugin && nativeIrSupported) {
+                    nativeIrControls.classList.toggle('hidden', !settings.nativeIrEnabled);
+                }
 
                 opticalControls.classList.toggle('hidden', !settings.opticalEnabled);
                 if (settings.opticalEnabled && !opticalStream) {
@@ -2227,7 +2272,7 @@
 
             function updateSensorSummary() {
                 const activeNames = [];
-                if (nativeIrActive) activeNames.push('原生紅外線');
+                if (nativeIrActive) activeNames.push('實體紅外線');
                 if (opticalStream) activeNames.push('前鏡頭隔空');
                 if (motionListening && settings.flipEnabled) activeNames.push('翻蓋');
                 if (motionListening && settings.shakeEnabled) activeNames.push('輕晃');
@@ -2243,47 +2288,109 @@
                 }
             }
 
-            // ===== 7. 感應引擎 A：原生紅外線偵測（Progressive Enhancement） =====
+            // ===== 7. 感應引擎 A：實體紅外線偵測（Capacitor 原生 App 外掛 ＋ 瀏覽器自動偵測） =====
             let nativeIrActive = false;
+            let nativeIrSupported = false;
+            let capacitorIrPlugin = null;
+            let capacitorIrListener = null;
             let nativeSensorObj = null;
+            let nativeIrWasNear = false;
 
-            function initNativeProximityIfSupported() {
+            function handleNativeIrChange(isNear) {
+                if (isNear && !nativeIrWasNear) {
+                    if (magicMode && settings.nativeIrEnabled && settings.nativeIrTiming === 'onNear') {
+                        advanceStep(1, 'native-ir-near');
+                    }
+                } else if (!isNear && nativeIrWasNear) {
+                    if (magicMode && settings.nativeIrEnabled && settings.nativeIrTiming === 'onFar') {
+                        advanceStep(1, 'native-ir-far');
+                    }
+                }
+                nativeIrWasNear = isNear;
+            }
+
+            async function startNativeIr() {
+                if (!nativeIrSupported || !settings.nativeIrEnabled) return false;
+                nativeIrWasNear = false;
+                if (capacitorIrPlugin) {
+                    try {
+                        if (!capacitorIrListener && typeof capacitorIrPlugin.addListener === 'function') {
+                            capacitorIrListener = await capacitorIrPlugin.addListener('proximityChange', (data) => {
+                                handleNativeIrChange(Boolean(data && data.near));
+                            });
+                        }
+                        await capacitorIrPlugin.start();
+                        nativeIrActive = true;
+                        nativeIrBadge.className = 'badge green';
+                        nativeIrBadge.textContent = '硬體紅外線偵測中';
+                        updateSensorSummary();
+                        return true;
+                    } catch (_) {
+                        return false;
+                    }
+                }
+                return nativeIrActive;
+            }
+
+            async function stopNativeIr() {
+                nativeIrWasNear = false;
+                if (capacitorIrPlugin && nativeIrActive) {
+                    try { await capacitorIrPlugin.stop(); } catch (_) {}
+                    nativeIrActive = false;
+                    nativeIrBadge.className = 'badge green';
+                    nativeIrBadge.textContent = settings.nativeIrEnabled ? '硬體紅外線待命' : '已關閉';
+                    updateSensorSummary();
+                }
+            }
+
+            async function initNativeProximityIfSupported() {
+                // 優先偵測 Capacitor 原生 App 實體紅外線外掛（iOS / Android）
+                const capPlugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.InfraredProximity;
+                if (capPlugin) {
+                    try {
+                        const info = await capPlugin.isAvailable();
+                        if (info && info.available) {
+                            capacitorIrPlugin = capPlugin;
+                            nativeIrSupported = true;
+                            nativeIrToggleWrap.classList.remove('hidden');
+                            nativeIrControls.classList.toggle('hidden', !settings.nativeIrEnabled);
+                            nativeIrBadge.className = 'badge green';
+                            nativeIrBadge.textContent = '硬體紅外線已就緒';
+                            nativeIrDesc.textContent = '已偵測到 EyeTest 原生 App 實體紅外線近接感應器（零鏡頭綠點、暗室精準觸發），按下「開始表演」即自動啟動。';
+                            updateSensorSummary();
+                            return;
+                        }
+                    } catch (_) {}
+                }
+
                 if ('ProximitySensor' in window) {
                     try {
                         nativeSensorObj = new window.ProximitySensor();
-                        let wasNear = false;
                         nativeSensorObj.addEventListener('reading', () => {
                             const isNear = nativeSensorObj.near === true ||
                                 (typeof nativeSensorObj.distance === 'number' && nativeSensorObj.distance < 3);
-                            if (isNear && !wasNear && magicMode) {
-                                advanceStep(1, 'native-ir');
-                            }
-                            wasNear = isNear;
+                            handleNativeIrChange(isNear);
                         });
                         nativeSensorObj.addEventListener('error', () => {
                             nativeIrActive = false;
-                            markNativeIrUnsupported('此瀏覽器已封鎖 ProximitySensor 權限，請改用下方前鏡頭隔空感應。');
+                            markNativeIrUnsupported('此瀏覽器已封鎖 ProximitySensor 權限，請改用下方前鏡頭隔空感應，或使用 EyeTest 原生 App。');
                         });
                         nativeSensorObj.start();
+                        nativeIrSupported = true;
                         nativeIrActive = true;
                         nativeIrBadge.className = 'badge green';
                         nativeIrBadge.textContent = '已支援';
                         nativeIrDesc.textContent = '已偵測並啟用原生紅外線距離感應器！手掌靠近頂部即可觸發。';
                         updateSensorSummary();
                         return;
-                    } catch (_) {
-                        // Fallback below
-                    }
+                    } catch (_) {}
                 }
 
                 if ('onuserproximity' in window) {
-                    let wasNear = false;
                     window.addEventListener('userproximity', (ev) => {
-                        if (ev.near && !wasNear && magicMode) {
-                            advanceStep(1, 'native-ir');
-                        }
-                        wasNear = !!ev.near;
+                        handleNativeIrChange(Boolean(ev.near));
                     });
+                    nativeIrSupported = true;
                     nativeIrActive = true;
                     nativeIrBadge.className = 'badge green';
                     nativeIrBadge.textContent = '已支援';
@@ -2292,7 +2399,7 @@
                     return;
                 }
 
-                markNativeIrUnsupported('目前手機瀏覽器未開放實體紅外線，請開啟下方「前鏡頭隔空感應」或「翻蓋感應」。');
+                markNativeIrUnsupported('網頁／PWA 瀏覽器未開放實體紅外線，請使用下方「前鏡頭隔空感應」或打包 EyeTest 原生 App 啟用硬體紅外線。');
             }
 
             function markNativeIrUnsupported(msg) {
@@ -2696,6 +2803,7 @@
                 panelBackdrop.classList.remove('hidden');
                 controlPanel.classList.remove('hidden');
                 firstHint.classList.add('hidden');
+                stopNativeIr();
                 releaseWakeLock();
                 applySettingsToUI();
                 updateVisuals();
@@ -2714,6 +2822,9 @@
 
                 // 若超過 1 步或有開啟循環，趁使用者點擊啟動已勾選的感應器
                 if (!singleStepLocked) {
+                    if (capacitorIrPlugin && settings.nativeIrEnabled) {
+                        await startNativeIr();
+                    }
                     if (settings.opticalEnabled && !opticalStream) {
                         await startOpticalSensor();
                     }
@@ -3045,6 +3156,70 @@
                 saveState();
             });
 
+            // 原生硬體紅外線開關與時機
+            document.getElementById('toggle-native-ir').addEventListener('change', (e) => {
+                settings.nativeIrEnabled = e.target.checked;
+                if (capacitorIrPlugin) {
+                    nativeIrControls.classList.toggle('hidden', !settings.nativeIrEnabled);
+                    if (!settings.nativeIrEnabled) stopNativeIr();
+                    else {
+                        nativeIrBadge.className = 'badge green';
+                        nativeIrBadge.textContent = '硬體紅外線已就緒';
+                    }
+                }
+                saveState();
+                updateSensorSummary();
+            });
+
+            document.querySelectorAll('[data-ir-timing]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    settings.nativeIrTiming = btn.dataset.irTiming;
+                    document.querySelectorAll('[data-ir-timing]').forEach(b => {
+                        b.classList.toggle('active', b === btn);
+                    });
+                    saveState();
+                });
+            });
+
+            // ===== 13. PWA 離線快取與桌面 App 安裝狀態 =====
+            let deferredInstallPrompt = null;
+
+            function initAppModeStatus() {
+                const isCapacitorNative = Boolean(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
+                const isStandalonePwa = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+
+                if (isCapacitorNative) {
+                    appModeText.innerHTML = '<b>EyeTest 原生 App 模式：</b>已啟用原生硬體紅外線支援與完全離線執行。';
+                    btnPwaInstall.classList.add('hidden');
+                    return;
+                }
+
+                if (isStandalonePwa) {
+                    appModeText.innerHTML = '<b>EyeTest 桌面 App 模式：</b>目前以無網址列全螢幕執行，已支援離線使用。';
+                    btnPwaInstall.classList.add('hidden');
+                }
+
+                // 僅在 http/https 環境註冊離線 Service Worker
+                if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+                    navigator.serviceWorker.register('./eyestest-sw.js').catch(() => {});
+                }
+            }
+
+            window.addEventListener('beforeinstallprompt', (e) => {
+                e.preventDefault();
+                deferredInstallPrompt = e;
+                appModeText.innerHTML = '<b>EyeTest 桌面 App：</b>點擊右側即可安裝到手機桌面，無網址列且可離線使用。';
+                btnPwaInstall.classList.remove('hidden');
+            });
+
+            btnPwaInstall.addEventListener('click', async () => {
+                if (!deferredInstallPrompt) return;
+                deferredInstallPrompt.prompt();
+                try { await deferredInstallPrompt.userChoice; } catch (_) {}
+                deferredInstallPrompt = null;
+                btnPwaInstall.classList.add('hidden');
+            });
+
             document.getElementById('btn-enter-magic').addEventListener('click', enterMagicMode);
             document.getElementById('btn-close-panel').addEventListener('click', closeBackstageOnly);
             panelBackdrop.addEventListener('click', closeBackstageOnly);
@@ -3052,6 +3227,7 @@
             // 初始化
             renderChart();
             loadState();
+            initAppModeStatus();
             initNativeProximityIfSupported();
             updateVisuals();
         })();
