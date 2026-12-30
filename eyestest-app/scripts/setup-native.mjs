@@ -115,11 +115,12 @@ function setupIOS() {
         throw new Error(`找不到 iOS 目錄：${iosAppDir}（請先執行 npx cap add ios）`);
     }
 
-    // 1. 複製 Swift 雙紅外線、跨 App 跳轉、藍牙遙控外掛與 BridgeViewController
+    // 1. 複製 Swift 雙紅外線、跨 App 跳轉、藍牙遙控、Apple Watch 連動外掛與 BridgeViewController
     const swiftFiles = [
         'InfraredProximityPlugin.swift',
         'AppSwitcherPlugin.swift',
         'BluetoothRemotePlugin.swift',
+        'WatchBridgePlugin.swift',
         'EyeTestBridgeViewController.swift'
     ];
     for (const file of swiftFiles) {
@@ -203,7 +204,7 @@ function setupIOS() {
         }
     }
 
-    // 5. 注入 4 個 Swift 檔案至 Xcode project.pbxproj（免手動拉檔）
+    // 5. 注入 5 個 Swift 檔案至 Xcode project.pbxproj（免手動拉檔）
     const pbxPath = path.join(appRoot, 'ios', 'App', 'App.xcodeproj', 'project.pbxproj');
     if (fs.existsSync(pbxPath)) {
         let pbx = fs.readFileSync(pbxPath, 'utf8');
@@ -227,6 +228,11 @@ function setupIOS() {
                 name: 'BluetoothRemotePlugin.swift',
                 fileRefId: 'E7E500010000000000000004',
                 buildFileId: 'E7E500020000000000000004'
+            },
+            {
+                name: 'WatchBridgePlugin.swift',
+                fileRefId: 'E7E500010000000000000005',
+                buildFileId: 'E7E500020000000000000005'
             }
         ];
 

@@ -1320,6 +1320,20 @@
                             </label>
                         </div>
                     </div>
+
+                    <div class="setting-row" style="border-top:1px solid var(--border); margin-top:4px; padding-top:10px;">
+                        <div class="setting-meta">
+                            <div class="setting-title">
+                                Apple Watch 連動（偽裝黑底時鐘）
+                                <span id="watch-badge" class="badge gray">需原生 App</span>
+                            </div>
+                            <div class="setting-desc" id="watch-desc">手錶顯示極簡黑底電子錶，輕點右半下一步、左半上一步，底部低調同步步驟。</div>
+                        </div>
+                        <label class="switch">
+                            <input type="checkbox" id="toggle-watch" checked>
+                            <span class="slider-track"></span>
+                        </label>
+                    </div>
                 </div>
 
                 <div class="info-banner">
@@ -1676,6 +1690,7 @@
                 btSwipeEnabled: true,
                 btNextKeys: [...DEFAULT_BT_NEXT_KEYS],
                 btPrevKeys: [...DEFAULT_BT_PREV_KEYS],
+                watchEnabled: true,
                 nativeIrEnabled: true,
                 nativeIrMode: 'proximity',   // 'proximity'（無綠點） | 'truedepth'（不黑屏）
                 nativeIrTiming: 'onNear',    // 'onNear' | 'onFar'
@@ -1697,6 +1712,7 @@
             let currentStepIndex = 0;
             let editingIndex = -1;
             let magicMode = false;
+            let performanceLocked = false;
             let scrambleCache = null;
             let lastTriggerAt = 0;
             let wakeLockSentinel = null;
@@ -1734,6 +1750,8 @@
             const btPrevLabelEl = document.getElementById('bt-prev-label');
             const btnLearnNext = document.getElementById('btn-learn-next');
             const btnLearnPrev = document.getElementById('btn-learn-prev');
+            const watchBadge = document.getElementById('watch-badge');
+            const watchDesc = document.getElementById('watch-desc');
             const sensorVideo = document.getElementById('sensor-video');
             const sensorCanvas = document.getElementById('sensor-canvas');
             const sensorCtx = sensorCanvas.getContext('2d', { willReadFrequently: true });
@@ -2064,11 +2082,13 @@
 
                 renderSequenceUI();
                 renderStealthIndicator();
+                syncWatchState();
             }
 
             // ===== 5. 步驟切換核心（含冷卻、防重覆、終點自動鎖定關閉感應器） =====
             function finishPerformanceLock() {
                 magicMode = false;
+                performanceLocked = true;
                 zoneLeft.classList.add('hidden');
                 zoneRight.classList.add('hidden');
                 stealthIndicator.classList.add('hidden');
@@ -2078,13 +2098,14 @@
                 pauseMotionListeners();
                 lastGravity = null;
                 faceDownSince = 0;
+                syncWatchState();
             }
 
             function advanceStep(delta, source) {
                 if (!magicMode || customSequence.length === 0) return false;
 
-                // 藍牙遙控按鍵採短防抖（180ms）確保連按順手；光學／動作感應採完整冷卻時間
-                if (source === 'bluetooth') {
+                // 藍牙遙控／Apple Watch 採短防抖（180ms）確保連按順手；光學／動作感應採完整冷卻時間
+                if (source === 'bluetooth' || source === 'watch') {
                     const now = performance.now();
                     if (now - lastTriggerAt < 180) return false;
                     lastTriggerAt = now;
@@ -2382,6 +2403,7 @@
                 document.getElementById('toggle-vibrate').checked = settings.vibrateEnabled;
                 document.getElementById('toggle-bt').checked = settings.btEnabled;
                 document.getElementById('toggle-bt-swipe').checked = settings.btSwipeEnabled;
+                document.getElementById('toggle-watch').checked = settings.watchEnabled;
                 document.getElementById('toggle-native-ir').checked = settings.nativeIrEnabled;
                 document.getElementById('toggle-jump-gesture').checked = settings.jumpGestureEnabled;
                 document.getElementById('toggle-optical').checked = settings.opticalEnabled;
@@ -2782,6 +2804,78 @@
                 } else if (Array.isArray(settings.btPrevKeys) && settings.btPrevKeys.includes(key)) {
                     advanceStep(-1, 'bluetooth');
                 }
+            }
+
+            // ===== 7D. Apple Watch 雙向連動引擎（WatchBridge） =====
+            let capacitorWatchPlugin = null;
+
+            function updateWatchBadgeFromStatus(info) {
+                if (!info || !info.supported) {
+                    watchBadge.className = 'badge gray';
+                    watchBadge.textContent = '需原生 App';
+                    return;
+                }
+                if (!settings.watchEnabled) {
+                    watchBadge.className = 'badge gray';
+                    watchBadge.textContent = '已停用';
+                    return;
+                }
+                if (info.reachable) {
+                    watchBadge.className = 'badge green';
+                    watchBadge.textContent = 'Watch 已連線';
+                    watchDesc.textContent = 'Apple Watch 偽裝時鐘已即時連線！右半輕點下一步、左半上一步，終點自動鎖定。';
+                } else if (info.watchAppInstalled) {
+                    watchBadge.className = 'badge amber';
+                    watchBadge.textContent = '請開啟手錶 App';
+                    watchDesc.textContent = '已安裝手錶 App，請在 Apple Watch 上點開 EyeTestWatch 即可連動。';
+                } else if (info.paired) {
+                    watchBadge.className = 'badge gray';
+                    watchBadge.textContent = '尚未裝手錶端';
+                } else {
+                    watchBadge.className = 'badge gray';
+                    watchBadge.textContent = '未配對 Watch';
+                }
+            }
+
+            function syncWatchState() {
+                if (!capacitorWatchPlugin || typeof capacitorWatchPlugin.syncState !== 'function') return;
+                const effId = customSequence.length > 0 ? customSequence[currentStepIndex] : 0;
+                capacitorWatchPlugin.syncState({
+                    stepIndex: currentStepIndex,
+                    totalSteps: customSequence.length,
+                    effectName: EFFECT_NAMES[effId] || '',
+                    magicMode: Boolean(magicMode),
+                    locked: Boolean(performanceLocked)
+                }).catch(() => {});
+            }
+
+            async function initWatchBridge() {
+                const plugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.WatchBridge;
+                if (!plugin) return;
+                capacitorWatchPlugin = plugin;
+                try {
+                    if (typeof plugin.addListener === 'function') {
+                        await plugin.addListener('watchReachability', (info) => {
+                            updateWatchBadgeFromStatus(info);
+                            if (info && info.reachable) syncWatchState();
+                        });
+                        await plugin.addListener('watchCommand', (data) => {
+                            if (!data || !data.cmd) return;
+                            if (data.cmd === 'syncRequest') {
+                                syncWatchState();
+                                return;
+                            }
+                            if (!settings.watchEnabled || !magicMode) return;
+                            if (data.cmd === 'next') advanceStep(1, 'watch');
+                            else if (data.cmd === 'prev') advanceStep(-1, 'watch');
+                        });
+                    }
+                    if (typeof plugin.getStatus === 'function') {
+                        const info = await plugin.getStatus();
+                        updateWatchBadgeFromStatus(info);
+                        syncWatchState();
+                    }
+                } catch (_) {}
             }
 
             function handleDeepLinkUrl(urlStr) {
@@ -3219,6 +3313,7 @@
             // ===== 11. 後台開關與魔術模式切換 =====
             function openBackstage() {
                 magicMode = false;
+                performanceLocked = false;
                 editingIndex = -1;
                 btLearningTarget = null;
                 zoneLeft.classList.add('hidden');
@@ -3247,6 +3342,7 @@
 
                 const singleStepLocked = !settings.loopSequence && customSequence.length === 1;
                 btLearningTarget = null;
+                performanceLocked = false;
 
                 // 若超過 1 步或有開啟循環，趁使用者點擊啟動已勾選的感應器與藍牙音量鍵攔截
                 if (!singleStepLocked) {
@@ -3836,6 +3932,17 @@
                 saveState();
             });
 
+            document.getElementById('toggle-watch').addEventListener('change', async (e) => {
+                settings.watchEnabled = e.target.checked;
+                saveState();
+                if (capacitorWatchPlugin && typeof capacitorWatchPlugin.getStatus === 'function') {
+                    try {
+                        const info = await capacitorWatchPlugin.getStatus();
+                        updateWatchBadgeFromStatus(info);
+                    } catch (_) {}
+                }
+            });
+
             document.getElementById('btn-enter-magic').addEventListener('click', enterMagicMode);
             document.getElementById('btn-close-panel').addEventListener('click', closeBackstageOnly);
             panelBackdrop.addEventListener('click', closeBackstageOnly);
@@ -3847,6 +3954,7 @@
             initNativeProximityIfSupported();
             initAppSwitcherBridge();
             initBluetoothRemoteBridge();
+            initWatchBridge();
             updateVisuals();
         })();
     </script>

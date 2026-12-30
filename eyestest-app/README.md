@@ -27,7 +27,21 @@
 - **抖音藍牙翻頁戒指／簡報筆／藍牙鍵盤**：網頁版與原生 App 皆直接支援，內建**「翻頁戒指滑動相容」**（上滑／左滑＝下一步，下滑／右滑＝上一步）。
 - **按鍵學習模式（Key Learn）**：在後台「感應／藍牙」點一下「學習按鍵」，按一下手上的藍牙裝置即自動記住對應按鍵。
 
-### 4. 從 iPhone「照片」App 隱形秒跳回 `EyeTest`（背面輕點設定）
+### 4. Apple Watch 連動（偽裝極簡黑底時鐘錶面）
+`eyestest-app/watch-app/` 已內建完整 watchOS SwiftUI 手錶端原始碼，透過 `WatchConnectivity` 與 iPhone 離線藍牙直連：
+- **偽裝純黑電子錶畫面**：顯示日期與大字時間，觀眾瞥到完全不會起疑；最底部以極淡微小字低調顯示目前步驟（如 `3/8 變「上」`）或 `已鎖定`。
+- **操作方式**：輕點手錶螢幕**右半邊（62%）＝下一步**、**左半邊（38%）＝上一步**；切換時手腕輕震確認，最後一步自動鎖定後手錶也會同步上鎖防誤觸。
+
+#### 在 Xcode 加入 Apple Watch Target（只需 30 秒）
+1. 執行 `npm run setup:ios && npm run open:ios` 開啟 Xcode。
+2. 點選單 **File → New → Target → watchOS → App**，名稱填 `EyeTestWatch`，勾選 **Watch App for Existing iOS App**（選擇 `App`）。
+3. 刪掉 Xcode 預設產生的 `ContentView.swift` 與 App 入口檔，把 `eyestest-app/watch-app/` 裡的 3 個檔案拖進 `EyeTestWatch` 資料夾：
+   - `EyeTestWatchApp.swift`
+   - `WatchSessionManager.swift`
+   - `StealthClockView.swift`
+4. 確認 `App` 與 `EyeTestWatch` 的 Signing Team 都選同一個 Apple ID，按 ▶ 即可同時安裝到 iPhone 與 Apple Watch！
+
+### 5. 從 iPhone「照片」App 隱形秒跳回 `EyeTest`（背面輕點設定）
 `EyeTest` 原生 App 已自動註冊 `eyetest://` 深度連結，支援以下指令：
 - `eyetest://` — 切回 EyeTest
 - `eyetest://start` — 切回 EyeTest 並**自動開始表演**
