@@ -24,11 +24,13 @@ function setupAndroid() {
         throw new Error(`找不到 Android 目錄：${pkgDir}（請先執行 npx cap add android）`);
     }
 
-    // 1. 複製純 Java 實體紅外線外掛
-    const pluginSrc = path.join(appRoot, 'native-plugins', 'android', 'InfraredProximityPlugin.java');
-    fs.copyFileSync(pluginSrc, path.join(pkgDir, 'InfraredProximityPlugin.java'));
+    // 1. 複製純 Java 實體紅外線與跨 App 跳轉外掛
+    for (const file of ['InfraredProximityPlugin.java', 'AppSwitcherPlugin.java']) {
+        const src = path.join(appRoot, 'native-plugins', 'android', file);
+        fs.copyFileSync(src, path.join(pkgDir, file));
+    }
 
-    // 2. 更新 MainActivity.java 自動註冊外掛
+    // 2. 更新 MainActivity.java 自動註冊兩個原生外掛
     const mainActivityPath = path.join(pkgDir, 'MainActivity.java');
     const mainActivityCode = `package com.eyetest.magic;
 
@@ -39,13 +41,14 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(InfraredProximityPlugin.class);
+        registerPlugin(AppSwitcherPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }
 `;
     fs.writeFileSync(mainActivityPath, mainActivityCode, 'utf8');
 
-    // 3. 設定 AndroidManifest.xml（鎖定直式顯示＋保留相機權限供備用）
+    // 3. 設定 AndroidManifest.xml（直式鎖定、eyetest:// Deep Link、權限）
     const manifestPath = path.join(appRoot, 'android', 'app', 'src', 'main', 'AndroidManifest.xml');
     if (fs.existsSync(manifestPath)) {
         let manifest = fs.readFileSync(manifestPath, 'utf8');
@@ -53,6 +56,18 @@ public class MainActivity extends BridgeActivity {
             manifest = manifest.replace(
                 '<activity',
                 '<activity\n            android:screenOrientation="portrait"'
+            );
+        }
+        if (!manifest.includes('android:scheme="eyetest"')) {
+            manifest = manifest.replace(
+                '</activity>',
+                `            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="eyetest" />
+            </intent-filter>
+        </activity>`
             );
         }
         if (!manifest.includes('android.permission.CAMERA')) {
@@ -81,7 +96,7 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
-    console.log('[setup-native] Android 原生實體紅外線外掛、直式鎖定與圖示設定完成！');
+    console.log('[setup-native] Android 實體紅外線外掛、eyetest:// 跳轉與圖示設定完成！');
 }
 
 function setupIOS() {
@@ -90,8 +105,12 @@ function setupIOS() {
         throw new Error(`找不到 iOS 目錄：${iosAppDir}（請先執行 npx cap add ios）`);
     }
 
-    // 1. 複製 Swift 實體紅外線外掛與自訂 BridgeViewController
-    const swiftFiles = ['InfraredProximityPlugin.swift', 'EyeTestBridgeViewController.swift'];
+    // 1. 複製 Swift 雙紅外線外掛、跨 App 跳轉外掛與自訂 BridgeViewController
+    const swiftFiles = [
+        'InfraredProximityPlugin.swift',
+        'AppSwitcherPlugin.swift',
+        'EyeTestBridgeViewController.swift'
+    ];
     for (const file of swiftFiles) {
         fs.copyFileSync(
             path.join(appRoot, 'native-plugins', 'ios', file),
@@ -108,20 +127,72 @@ function setupIOS() {
         fs.writeFileSync(storyboardPath, sb, 'utf8');
     }
 
-    // 3. 更新 Info.plist（加入相機說明與直式鎖定）
+    // 3. 更新 AppDelegate.swift 轉發 eyetest:// 深度連結給 AppSwitcherPlugin
+    const appDelegatePath = path.join(iosAppDir, 'AppDelegate.swift');
+    if (fs.existsSync(appDelegatePath)) {
+        let ad = fs.readFileSync(appDelegatePath, 'utf8');
+        if (!ad.includes('Notification.Name.eyeTestDeepLink')) {
+            ad = ad.replace(
+                'return ApplicationDelegateProxy.shared.application(app, open: url, options: options)',
+                `AppSwitcherPlugin.pendingDeepLinkUrl = url.absoluteString
+        NotificationCenter.default.post(name: .eyeTestDeepLink, object: url.absoluteString)
+        return ApplicationDelegateProxy.shared.application(app, open: url, options: options)`
+            );
+            fs.writeFileSync(appDelegatePath, ad, 'utf8');
+        }
+    }
+
+    // 4. 更新 Info.plist（加入 eyetest:// URL Scheme、LSApplicationQueriesSchemes 與權限說明）
     const plistPath = path.join(iosAppDir, 'Info.plist');
     if (fs.existsSync(plistPath)) {
         let plist = fs.readFileSync(plistPath, 'utf8');
+        let extraEntries = '';
+
         if (!plist.includes('NSCameraUsageDescription')) {
-            plist = plist.replace(
-                '</dict>\n</plist>',
-                '\t<key>NSCameraUsageDescription</key>\n\t<string>選用功能：僅用於前鏡頭光線變化偵測，不錄影不上傳。</string>\n\t<key>NSMotionUsageDescription</key>\n\t<string>選用功能：用於偵測手機翻蓋與輕晃手勢。</string>\n</dict>\n</plist>'
-            );
+            extraEntries += `\t<key>NSCameraUsageDescription</key>
+\t<string>用於 TrueDepth 紅外線測距或前鏡頭光線變化感應，完全在手機本地即時運算，不錄影不上傳。</string>
+\t<key>NSMotionUsageDescription</key>
+\t<string>用於偵測手機翻蓋與輕晃手勢。</string>
+`;
         }
-        fs.writeFileSync(plistPath, plist, 'utf8');
+
+        if (!plist.includes('<string>eyetest</string>')) {
+            extraEntries += `\t<key>CFBundleURLTypes</key>
+\t<array>
+\t\t<dict>
+\t\t\t<key>CFBundleURLName</key>
+\t\t\t<string>com.eyetest.magic</string>
+\t\t\t<key>CFBundleURLSchemes</key>
+\t\t\t<array>
+\t\t\t\t<string>eyetest</string>
+\t\t\t</array>
+\t\t</dict>
+\t</array>
+`;
+        }
+
+        if (!plist.includes('LSApplicationQueriesSchemes')) {
+            extraEntries += `\t<key>LSApplicationQueriesSchemes</key>
+\t<array>
+\t\t<string>photos-redirect</string>
+\t\t<string>mobilenotes</string>
+\t\t<string>shortcuts</string>
+\t\t<string>calshow</string>
+\t\t<string>maps</string>
+\t\t<string>instagram</string>
+\t\t<string>line</string>
+\t\t<string>eyetest</string>
+\t</array>
+`;
+        }
+
+        if (extraEntries) {
+            plist = plist.replace('</dict>\n</plist>', `${extraEntries}</dict>\n</plist>`);
+            fs.writeFileSync(plistPath, plist, 'utf8');
+        }
     }
 
-    // 4. 注入 Swift 檔案至 Xcode project.pbxproj（免手動拉檔）
+    // 5. 注入 3 個 Swift 檔案至 Xcode project.pbxproj（免手動拉檔）
     const pbxPath = path.join(appRoot, 'ios', 'App', 'App.xcodeproj', 'project.pbxproj');
     if (fs.existsSync(pbxPath)) {
         let pbx = fs.readFileSync(pbxPath, 'utf8');
@@ -135,6 +206,11 @@ function setupIOS() {
                 name: 'EyeTestBridgeViewController.swift',
                 fileRefId: 'E7E500010000000000000002',
                 buildFileId: 'E7E500020000000000000002'
+            },
+            {
+                name: 'AppSwitcherPlugin.swift',
+                fileRefId: 'E7E500010000000000000003',
+                buildFileId: 'E7E500020000000000000003'
             }
         ];
 
@@ -160,12 +236,12 @@ function setupIOS() {
         fs.writeFileSync(pbxPath, pbx, 'utf8');
     }
 
-    // 5. 套用 1024x1024 極簡黑白 EyeTest AppIcon
+    // 6. 套用 1024x1024 極簡黑白 EyeTest AppIcon
     const iconSrc = path.join(repoRoot, 'eyestest-assets', 'icon-1024.png');
     const iconDst = path.join(iosAppDir, 'Assets.xcassets', 'AppIcon.appiconset', 'AppIcon-512@2x.png');
     if (fs.existsSync(iconSrc) && fs.existsSync(path.dirname(iconDst))) {
         fs.copyFileSync(iconSrc, iconDst);
     }
 
-    console.log('[setup-native] iOS 原生實體紅外線外掛、BridgeViewController 與 AppIcon 設定完成！');
+    console.log('[setup-native] iOS 雙紅外線外掛、跨 App 跳轉（eyetest://）、Info.plist 與 AppIcon 設定完成！');
 }

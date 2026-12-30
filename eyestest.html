@@ -1262,23 +1262,24 @@
                     <button data-effect="12" class="pool-btn"><span class="pool-icon">－</span><span>極致縮小</span></button>
                     <button data-effect="13" class="pool-btn"><span class="pool-icon">字</span><span>自訂文字</span></button>
                     <button data-effect="9" class="pool-btn fx-btn-rainbow"><span class="pool-icon">★</span><span>炫彩視界</span></button>
+                    <button data-effect="14" class="pool-btn" style="border-color:#93c5fd; background:#eff6ff; color:#1d4ed8;"><span class="pool-icon">↗</span><span>跳轉 App</span></button>
                 </div>
             </div>
 
             <!-- Tab 2: 隔空感應 -->
             <div id="tab-sensors" class="tab-pane">
                 <div class="info-banner">
-                    <b>關於手機紅外線：</b>iOS Safari 與 Android Chrome 基於隱私規範已封鎖網頁直接讀取實體紅外線距離感應器。本頁內建<b>前鏡頭隔空光感遮擋偵測</b>（純本地即時計算亮度，不錄影不上傳）以及<b>零鏡頭綠點的翻轉／輕晃感應</b>，揮手即可隔空觸發！
+                    <b>關於手機紅外線：</b>iOS Safari 與 Android Chrome 基於隱私規範已封鎖網頁直接讀取實體紅外線距離感應器。本頁在<b>網頁版</b>提供前鏡頭光感／翻蓋／輕晃；若編譯為 <b>EyeTest iPhone 原生 App</b>，會自動解鎖<b>實體近接紅外線（無綠點）</b>與 <b>TrueDepth 紅外線測距（不黑屏）</b>！
                 </div>
 
                 <div class="card-box">
                     <div class="setting-row">
                         <div class="setting-meta">
                             <div class="setting-title">
-                                原生紅外線近接感應器
+                                原生紅外線感應器（iPhone／Android）
                                 <span id="native-ir-badge" class="badge gray">檢測中</span>
                             </div>
-                            <div class="setting-desc" id="native-ir-desc">原生 App（iOS／Android）將自動啟用實體紅外線距離感應器，零鏡頭綠點、暗室也精準。</div>
+                            <div class="setting-desc" id="native-ir-desc">原生 App 將自動啟用實體紅外線（零綠點）或 Face ID TrueDepth 測距（不黑屏）。</div>
                         </div>
                         <label class="switch hidden" id="native-ir-toggle-wrap">
                             <input type="checkbox" id="toggle-native-ir" checked>
@@ -1287,9 +1288,39 @@
                     </div>
 
                     <div id="native-ir-controls" class="hidden" style="padding-bottom: 10px; border-bottom: 1px solid var(--border); margin-bottom: 2px;">
-                        <div class="range-row" style="margin-top:4px;">
+                        <div class="range-row" id="native-ir-mode-row" style="margin-top:4px;">
                             <div class="range-row-top">
-                                <span>實體紅外線觸發時機</span>
+                                <span>iPhone 紅外線模式</span>
+                            </div>
+                            <div class="segmented">
+                                <button class="seg-btn active" data-ir-mode="proximity">實體近接（無綠點）</button>
+                                <button class="seg-btn" data-ir-mode="truedepth">TrueDepth 測距（不黑屏）</button>
+                            </div>
+                        </div>
+
+                        <div id="truedepth-controls" class="hidden">
+                            <div class="meter-box" style="margin-top:8px;">
+                                <div class="meter-head">
+                                    <span>即時距離：<strong id="td-dist-value">-- cm</strong>（門檻 <strong id="td-thresh-label">15 cm</strong>）</span>
+                                    <button id="btn-test-truedepth" type="button" class="link-btn blue">實測測距</button>
+                                </div>
+                                <div class="meter-bar-bg">
+                                    <div id="td-bar-fill" class="meter-bar-fill"></div>
+                                    <div id="td-bar-threshold" class="meter-threshold" style="left: 42%;"></div>
+                                </div>
+                            </div>
+                            <div class="range-row">
+                                <div class="range-row-top">
+                                    <span>TrueDepth 觸發距離</span>
+                                    <span id="label-td-cm">15 公分內觸發</span>
+                                </div>
+                                <input type="range" id="range-td-cm" min="6" max="32" step="1" value="15">
+                            </div>
+                        </div>
+
+                        <div class="range-row" style="margin-top:8px;">
+                            <div class="range-row-top">
+                                <span>紅外線觸發時機</span>
                             </div>
                             <div class="segmented">
                                 <button class="seg-btn active" data-ir-timing="onNear">手靠近瞬間切換（推薦）</button>
@@ -1407,6 +1438,42 @@
             <!-- Tab 3: 表演設定 -->
             <div id="tab-settings" class="tab-pane">
                 <div class="card-box">
+                    <div class="card-head" style="margin-bottom:8px;">
+                        <span class="card-label">跨 App 跳轉設定（流程「跳轉 App」與手勢共用）</span>
+                        <button id="btn-test-jump" type="button" class="link-btn blue">測試跳轉</button>
+                    </div>
+
+                    <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-bottom:8px;">
+                        <button type="button" class="link-btn blue" data-jump-preset="photos-redirect://">iPhone 照片</button>
+                        <button type="button" class="link-btn gray" data-jump-preset="mobilenotes://">iPhone 備忘錄</button>
+                        <button type="button" class="link-btn gray" data-jump-preset="shortcuts://">iOS 捷徑</button>
+                    </div>
+
+                    <div class="custom-text-row" style="margin-bottom:10px; background:#ffffff;">
+                        <label for="input-jump-url">目標 URL：</label>
+                        <input id="input-jump-url" type="text" placeholder="例如：photos-redirect://" value="photos-redirect://">
+                    </div>
+
+                    <div class="setting-row" style="padding-top:6px;">
+                        <div class="setting-meta">
+                            <div class="setting-title">隱蔽手勢隨時跳轉（雙指同點螢幕）</div>
+                            <div class="setting-desc">表演中或結束後，用<b>兩根手指同時輕點螢幕</b>即可瞬間切到目標 App（單指完全不誤觸）。</div>
+                        </div>
+                        <label class="switch">
+                            <input type="checkbox" id="toggle-jump-gesture" checked>
+                            <span class="slider-track"></span>
+                        </label>
+                    </div>
+
+                    <div style="margin-top:8px; padding-top:8px; border-top:1px dashed #d1d5db; display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                        <span style="font-size:11px; color:#4b5563; line-height:1.45;">
+                            <b>跳回 EyeTest：</b>在 iPhone「捷徑」＋「背面輕點兩下」開啟 <code style="background:#e5e7eb; padding:1px 4px; border-radius:4px;">eyetest://start</code>
+                        </span>
+                        <button id="btn-copy-scheme" type="button" class="link-btn gray">複製網址</button>
+                    </div>
+                </div>
+
+                <div class="card-box">
                     <div class="setting-row">
                         <div class="setting-meta">
                             <div class="setting-title">觸控切換（右 70% 下一步／左 30% 上一步）</div>
@@ -1513,7 +1580,7 @@
                 { size: 'min(4.0vmin, 3.0dvh)', gap: 'min(1.8vmin, 1.4dvh)', log: '4.6', dec: '0.4', items: ['left', 'up', 'right', 'down', 'left', 'up', 'right'] }
             ];
 
-            // 保留原始 ID 0..9 相容性，並擴充 10..13
+            // 保留原始 ID 0..9 相容性，並擴充 10..14
             const EFFECT_NAMES = {
                 0: '向右',
                 1: '轉向下',
@@ -1528,7 +1595,8 @@
                 10: '轉向左',
                 11: '轉向上',
                 12: '極致縮小',
-                13: '自訂文字'
+                13: '自訂文字',
+                14: '跳轉 App'
             };
 
             const PRESETS = {
@@ -1548,7 +1616,11 @@
                 vibrateEnabled: true,
                 customText: '沒近視',
                 nativeIrEnabled: true,
+                nativeIrMode: 'proximity',   // 'proximity'（無綠點） | 'truedepth'（不黑屏）
                 nativeIrTiming: 'onNear',    // 'onNear' | 'onFar'
+                trueDepthCm: 15,             // 6..32 cm
+                jumpTargetUrl: 'photos-redirect://',
+                jumpGestureEnabled: true,
                 opticalEnabled: false,
                 opticalMode: 'coverOnly',    // 'coverOnly'（近距揮過／遮擋） | 'waveAndCover'
                 opticalTiming: 'onCover',    // 'onCover' | 'onUncover'
@@ -1586,6 +1658,7 @@
             const editToolbar = document.getElementById('edit-toolbar');
             const editStepLabel = document.getElementById('edit-step-label');
             const inputCustomText = document.getElementById('input-custom-text');
+            const inputJumpUrl = document.getElementById('input-jump-url');
             const footerStep = document.getElementById('footer-step');
             const footerTotal = document.getElementById('footer-total');
             const sensorStatusDot = document.getElementById('sensor-status-dot');
@@ -1599,6 +1672,14 @@
             const nativeIrDesc = document.getElementById('native-ir-desc');
             const nativeIrToggleWrap = document.getElementById('native-ir-toggle-wrap');
             const nativeIrControls = document.getElementById('native-ir-controls');
+            const nativeIrModeRow = document.getElementById('native-ir-mode-row');
+            const trueDepthControls = document.getElementById('truedepth-controls');
+            const tdDistValue = document.getElementById('td-dist-value');
+            const tdThreshLabel = document.getElementById('td-thresh-label');
+            const tdBarFill = document.getElementById('td-bar-fill');
+            const tdBarThreshold = document.getElementById('td-bar-threshold');
+            const rangeTdCm = document.getElementById('range-td-cm');
+            const labelTdCm = document.getElementById('label-td-cm');
             const appModeText = document.getElementById('app-mode-text');
             const btnPwaInstall = document.getElementById('btn-pwa-install');
             const camBadge = document.getElementById('cam-badge');
@@ -1950,9 +2031,17 @@
                 const nextEff = customSequence[currentStepIndex];
                 const reachedFinal = !settings.loopSequence && (currentStepIndex === customSequence.length - 1);
 
-                // 若抵達最後一步且未開啟循環：立即結束表演並關閉所有觸控、搖動／翻蓋與鏡頭偵測
-                if (reachedFinal) {
+                // 若抵達最後一步且未開啟循環，或觸發跳轉 App：立即結束表演並關閉所有觸控、搖動／翻蓋與鏡頭偵測
+                if (reachedFinal || nextEff === 14) {
                     finishPerformanceLock();
+                }
+
+                // 若為跳轉 App（效果 14），保留原本畫面避免閃白，直接跳往目標 App
+                if (nextEff === 14) {
+                    renderSequenceUI();
+                    renderStealthIndicator();
+                    jumpToTargetApp();
+                    return true;
                 }
 
                 updateVisuals(nextEff === 7);
@@ -2218,19 +2307,26 @@
                 document.getElementById('toggle-stealth').checked = settings.showStealth;
                 document.getElementById('toggle-vibrate').checked = settings.vibrateEnabled;
                 document.getElementById('toggle-native-ir').checked = settings.nativeIrEnabled;
+                document.getElementById('toggle-jump-gesture').checked = settings.jumpGestureEnabled;
                 document.getElementById('toggle-optical').checked = settings.opticalEnabled;
                 document.getElementById('toggle-flip').checked = settings.flipEnabled;
                 document.getElementById('toggle-shake').checked = settings.shakeEnabled;
                 inputCustomText.value = settings.customText;
+                inputJumpUrl.value = settings.jumpTargetUrl;
 
                 body.classList.toggle('instant-mode', settings.instantMode);
                 body.classList.toggle('hide-acuity', !settings.showAcuity);
 
+                rangeTdCm.value = settings.trueDepthCm;
+                updateTrueDepthLabel();
                 rangeSensitivity.value = settings.opticalSensitivity;
                 updateSensitivityLabel();
                 rangeCooldown.value = settings.cooldownMs;
                 labelCooldown.textContent = (settings.cooldownMs / 1000).toFixed(1) + ' 秒';
 
+                document.querySelectorAll('[data-ir-mode]').forEach(btn => {
+                    btn.classList.toggle('active', btn.dataset.irMode === settings.nativeIrMode);
+                });
                 document.querySelectorAll('[data-ir-timing]').forEach(btn => {
                     btn.classList.toggle('active', btn.dataset.irTiming === settings.nativeIrTiming);
                 });
@@ -2240,9 +2336,16 @@
                 document.querySelectorAll('[data-opt-timing]').forEach(btn => {
                     btn.classList.toggle('active', btn.dataset.optTiming === settings.opticalTiming);
                 });
+                document.querySelectorAll('[data-jump-preset]').forEach(btn => {
+                    const matched = btn.dataset.jumpPreset === settings.jumpTargetUrl;
+                    btn.classList.toggle('blue', matched);
+                    btn.classList.toggle('gray', !matched);
+                });
 
                 if (capacitorIrPlugin && nativeIrSupported) {
                     nativeIrControls.classList.toggle('hidden', !settings.nativeIrEnabled);
+                    nativeIrModeRow.classList.toggle('hidden', !nativeTrueDepthAvailable);
+                    trueDepthControls.classList.toggle('hidden', !(nativeTrueDepthAvailable && settings.nativeIrMode === 'truedepth'));
                 }
 
                 opticalControls.classList.toggle('hidden', !settings.opticalEnabled);
@@ -2254,6 +2357,13 @@
                 }
 
                 updateSensorSummary();
+            }
+
+            function updateTrueDepthLabel() {
+                const cm = Number(settings.trueDepthCm);
+                labelTdCm.textContent = `${cm} 公分內觸發`;
+                tdThreshLabel.textContent = `${cm} cm`;
+                tdBarThreshold.style.left = `${Math.min(100, (cm / 40) * 100).toFixed(1)}%`;
             }
 
             function updateSensitivityLabel() {
@@ -2272,7 +2382,9 @@
 
             function updateSensorSummary() {
                 const activeNames = [];
-                if (nativeIrActive) activeNames.push('實體紅外線');
+                if (nativeIrActive) {
+                    activeNames.push(settings.nativeIrMode === 'truedepth' ? 'TrueDepth 紅外線' : '實體紅外線');
+                }
                 if (opticalStream) activeNames.push('前鏡頭隔空');
                 if (motionListening && settings.flipEnabled) activeNames.push('翻蓋');
                 if (motionListening && settings.shakeEnabled) activeNames.push('輕晃');
@@ -2288,11 +2400,13 @@
                 }
             }
 
-            // ===== 7. 感應引擎 A：實體紅外線偵測（Capacitor 原生 App 外掛 ＋ 瀏覽器自動偵測） =====
+            // ===== 7. 感應引擎 A：雙模式原生紅外線（實體近接無綠點 ＋ Face ID TrueDepth 測距不黑屏） =====
             let nativeIrActive = false;
             let nativeIrSupported = false;
+            let nativeTrueDepthAvailable = false;
             let capacitorIrPlugin = null;
             let capacitorIrListener = null;
+            let capacitorDepthListener = null;
             let nativeSensorObj = null;
             let nativeIrWasNear = false;
 
@@ -2309,22 +2423,38 @@
                 nativeIrWasNear = isNear;
             }
 
-            async function startNativeIr() {
+            async function startNativeIr(overrideMode) {
                 if (!nativeIrSupported || !settings.nativeIrEnabled) return false;
                 nativeIrWasNear = false;
                 if (capacitorIrPlugin) {
+                    const useMode = overrideMode || (nativeTrueDepthAvailable ? settings.nativeIrMode : 'proximity');
                     try {
                         if (!capacitorIrListener && typeof capacitorIrPlugin.addListener === 'function') {
                             capacitorIrListener = await capacitorIrPlugin.addListener('proximityChange', (data) => {
                                 handleNativeIrChange(Boolean(data && data.near));
                             });
                         }
-                        await capacitorIrPlugin.start();
-                        nativeIrActive = true;
-                        nativeIrBadge.className = 'badge green';
-                        nativeIrBadge.textContent = '硬體紅外線偵測中';
-                        updateSensorSummary();
-                        return true;
+                        if (!capacitorDepthListener && typeof capacitorIrPlugin.addListener === 'function') {
+                            capacitorDepthListener = await capacitorIrPlugin.addListener('depthReading', (data) => {
+                                if (!data || typeof data.distanceCm !== 'number') return;
+                                const cm = data.distanceCm;
+                                tdDistValue.textContent = `${cm} cm`;
+                                tdBarFill.style.width = `${Math.min(100, (cm / 40) * 100).toFixed(1)}%`;
+                                tdBarFill.classList.toggle('covered', Boolean(data.near));
+                            });
+                        }
+                        const res = await capacitorIrPlugin.start({
+                            mode: useMode,
+                            thresholdCm: Number(settings.trueDepthCm)
+                        });
+                        if (res && res.started) {
+                            nativeIrActive = true;
+                            nativeIrBadge.className = 'badge green';
+                            nativeIrBadge.textContent = useMode === 'truedepth' ? 'TrueDepth 測距中' : '實體紅外線偵測中';
+                            updateSensorSummary();
+                            return true;
+                        }
+                        return false;
                     } catch (_) {
                         return false;
                     }
@@ -2344,7 +2474,7 @@
             }
 
             async function initNativeProximityIfSupported() {
-                // 優先偵測 Capacitor 原生 App 實體紅外線外掛（iOS / Android）
+                // 優先偵測 Capacitor 原生 App 雙紅外線外掛（iOS / Android）
                 const capPlugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.InfraredProximity;
                 if (capPlugin) {
                     try {
@@ -2352,11 +2482,19 @@
                         if (info && info.available) {
                             capacitorIrPlugin = capPlugin;
                             nativeIrSupported = true;
+                            nativeTrueDepthAvailable = Boolean(info.trueDepthAvailable);
+                            if (!nativeTrueDepthAvailable && settings.nativeIrMode === 'truedepth') {
+                                settings.nativeIrMode = 'proximity';
+                            }
                             nativeIrToggleWrap.classList.remove('hidden');
                             nativeIrControls.classList.toggle('hidden', !settings.nativeIrEnabled);
+                            nativeIrModeRow.classList.toggle('hidden', !nativeTrueDepthAvailable);
+                            trueDepthControls.classList.toggle('hidden', !(nativeTrueDepthAvailable && settings.nativeIrMode === 'truedepth'));
                             nativeIrBadge.className = 'badge green';
-                            nativeIrBadge.textContent = '硬體紅外線已就緒';
-                            nativeIrDesc.textContent = '已偵測到 EyeTest 原生 App 實體紅外線近接感應器（零鏡頭綠點、暗室精準觸發），按下「開始表演」即自動啟動。';
+                            nativeIrBadge.textContent = nativeTrueDepthAvailable ? '雙紅外線已就緒' : '硬體紅外線已就緒';
+                            nativeIrDesc.textContent = nativeTrueDepthAvailable
+                                ? '已偵測到 iPhone 實體近接紅外線（無綠點）與 Face ID TrueDepth 測距（不黑屏），可於下方自由切換。'
+                                : '已偵測到原生實體紅外線近接感應器（零鏡頭綠點、暗室精準觸發），按下「開始表演」自動啟動。';
                             updateSensorSummary();
                             return;
                         }
@@ -2399,7 +2537,67 @@
                     return;
                 }
 
-                markNativeIrUnsupported('網頁／PWA 瀏覽器未開放實體紅外線，請使用下方「前鏡頭隔空感應」或打包 EyeTest 原生 App 啟用硬體紅外線。');
+                markNativeIrUnsupported('網頁／PWA 瀏覽器未開放實體紅外線，請使用下方「前鏡頭隔空感應」或編譯 EyeTest iPhone 原生 App 解鎖雙紅外線。');
+            }
+
+            // ===== 7B. 跨 App 跳轉與 eyetest:// 深度連結接收 =====
+            async function jumpToTargetApp(customUrl) {
+                const targetUrl = ((customUrl || settings.jumpTargetUrl || 'photos-redirect://') + '').trim();
+                if (!targetUrl) return;
+
+                const appSwitcher = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AppSwitcher;
+                if (appSwitcher && typeof appSwitcher.openApp === 'function') {
+                    try {
+                        await appSwitcher.openApp({ url: targetUrl });
+                        return;
+                    } catch (_) {}
+                }
+
+                // 網頁／PWA 備援跳轉
+                try {
+                    window.location.href = targetUrl;
+                } catch (_) {}
+            }
+
+            function handleDeepLinkUrl(urlStr) {
+                if (!urlStr || typeof urlStr !== 'string') return;
+                const cleaned = urlStr.trim().toLowerCase();
+                if (!cleaned.startsWith('eyetest://')) return;
+
+                const pathPart = cleaned.replace('eyetest://', '').replace(/^\/+/, '');
+                if (pathPart.startsWith('start')) {
+                    enterMagicMode();
+                } else if (pathPart.startsWith('backstage')) {
+                    openBackstage();
+                } else if (pathPart.startsWith('reset')) {
+                    finishPerformanceLock();
+                    currentStepIndex = 0;
+                    updateVisuals();
+                } else if (pathPart.startsWith('step/')) {
+                    const n = parseInt(pathPart.slice(5), 10);
+                    if (!Number.isNaN(n) && n >= 1 && n <= customSequence.length) {
+                        currentStepIndex = n - 1;
+                        panelBackdrop.classList.add('hidden');
+                        controlPanel.classList.add('hidden');
+                        updateVisuals(customSequence[currentStepIndex] === 7);
+                    }
+                }
+            }
+
+            async function initAppSwitcherBridge() {
+                const appSwitcher = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AppSwitcher;
+                if (!appSwitcher) return;
+                try {
+                    if (typeof appSwitcher.addListener === 'function') {
+                        await appSwitcher.addListener('deepLink', (data) => {
+                            if (data && data.url) handleDeepLinkUrl(data.url);
+                        });
+                    }
+                    if (typeof appSwitcher.getLastDeepLink === 'function') {
+                        const res = await appSwitcher.getLastDeepLink();
+                        if (res && res.url) handleDeepLinkUrl(res.url);
+                    }
+                } catch (_) {}
             }
 
             function markNativeIrUnsupported(msg) {
@@ -3156,7 +3354,7 @@
                 saveState();
             });
 
-            // 原生硬體紅外線開關與時機
+            // 原生雙紅外線開關、模式、距離與時機
             document.getElementById('toggle-native-ir').addEventListener('change', (e) => {
                 settings.nativeIrEnabled = e.target.checked;
                 if (capacitorIrPlugin) {
@@ -3164,11 +3362,42 @@
                     if (!settings.nativeIrEnabled) stopNativeIr();
                     else {
                         nativeIrBadge.className = 'badge green';
-                        nativeIrBadge.textContent = '硬體紅外線已就緒';
+                        nativeIrBadge.textContent = nativeTrueDepthAvailable ? '雙紅外線已就緒' : '硬體紅外線已就緒';
                     }
                 }
                 saveState();
                 updateSensorSummary();
+            });
+
+            document.querySelectorAll('[data-ir-mode]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    settings.nativeIrMode = btn.dataset.irMode;
+                    document.querySelectorAll('[data-ir-mode]').forEach(b => {
+                        b.classList.toggle('active', b === btn);
+                    });
+                    trueDepthControls.classList.toggle('hidden', settings.nativeIrMode !== 'truedepth');
+                    if (nativeIrActive) stopNativeIr();
+                    saveState();
+                });
+            });
+
+            rangeTdCm.addEventListener('input', () => {
+                settings.trueDepthCm = parseInt(rangeTdCm.value, 10);
+                updateTrueDepthLabel();
+                if (capacitorIrPlugin && nativeIrActive && settings.nativeIrMode === 'truedepth') {
+                    capacitorIrPlugin.updateThreshold({ thresholdCm: settings.trueDepthCm }).catch(() => {});
+                }
+                saveState();
+            });
+
+            document.getElementById('btn-test-truedepth').addEventListener('click', async () => {
+                if (nativeIrActive) {
+                    await stopNativeIr();
+                    document.getElementById('btn-test-truedepth').textContent = '實測測距';
+                } else {
+                    const ok = await startNativeIr('truedepth');
+                    if (ok) document.getElementById('btn-test-truedepth').textContent = '停止實測';
+                }
             });
 
             document.querySelectorAll('[data-ir-timing]').forEach(btn => {
@@ -3181,6 +3410,59 @@
                 });
             });
 
+            // 跨 App 跳轉設定與隱蔽雙指手勢
+            document.querySelectorAll('[data-jump-preset]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    settings.jumpTargetUrl = btn.dataset.jumpPreset;
+                    inputJumpUrl.value = settings.jumpTargetUrl;
+                    document.querySelectorAll('[data-jump-preset]').forEach(b => {
+                        const matched = b === btn;
+                        b.classList.toggle('blue', matched);
+                        b.classList.toggle('gray', !matched);
+                    });
+                    saveState();
+                });
+            });
+
+            inputJumpUrl.addEventListener('input', () => {
+                settings.jumpTargetUrl = inputJumpUrl.value.trim();
+                saveState();
+            });
+
+            document.getElementById('toggle-jump-gesture').addEventListener('change', (e) => {
+                settings.jumpGestureEnabled = e.target.checked;
+                saveState();
+            });
+
+            document.getElementById('btn-test-jump').addEventListener('click', () => {
+                jumpToTargetApp();
+            });
+
+            document.getElementById('btn-copy-scheme').addEventListener('click', async () => {
+                const btn = document.getElementById('btn-copy-scheme');
+                try {
+                    await navigator.clipboard.writeText('eyetest://start');
+                    btn.textContent = '已複製！';
+                    setTimeout(() => { btn.textContent = '複製網址'; }, 1500);
+                } catch (_) {
+                    btn.textContent = 'eyetest://start';
+                }
+            });
+
+            // 隱蔽手勢：雙指同時輕點螢幕任何位置 → 瞬間跳轉至目標 App（完全不影響單指操作）
+            let twoFingerJumpLock = 0;
+            window.addEventListener('touchstart', (e) => {
+                if (!settings.jumpGestureEnabled) return;
+                if (!controlPanel.classList.contains('hidden')) return;
+                if (e.touches && e.touches.length === 2) {
+                    const now = performance.now();
+                    if (now - twoFingerJumpLock < 800) return;
+                    twoFingerJumpLock = now;
+                    cancelTitlePress();
+                    jumpToTargetApp();
+                }
+            }, { passive: true });
+
             // ===== 13. PWA 離線快取與桌面 App 安裝狀態 =====
             let deferredInstallPrompt = null;
 
@@ -3189,7 +3471,7 @@
                 const isStandalonePwa = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
 
                 if (isCapacitorNative) {
-                    appModeText.innerHTML = '<b>EyeTest 原生 App 模式：</b>已啟用原生硬體紅外線支援與完全離線執行。';
+                    appModeText.innerHTML = '<b>EyeTest 原生 App 模式：</b>已啟用 iPhone 雙紅外線感應、跨 App 跳轉（eyetest://）與完全離線執行。';
                     btnPwaInstall.classList.add('hidden');
                     return;
                 }
@@ -3229,6 +3511,7 @@
             loadState();
             initAppModeStatus();
             initNativeProximityIfSupported();
+            initAppSwitcherBridge();
             updateVisuals();
         })();
     </script>

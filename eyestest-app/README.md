@@ -1,52 +1,58 @@
-# EyeTest App（PWA ＋ 原生 iOS / Android 實體紅外線專案）
+# EyeTest iPhone / Android 原生 App ＋ PWA
 
-本專案提供 **兩種 App 形式**，且共用同一份核心原始碼 `../eyestest.html`（日後更新網頁功能後，原生 App 執行 `npm run sync` 即可同步）：
-
----
-
-## 方式一：iPhone / Android 立即安裝 PWA 桌面全螢幕 App（10 秒完成、免電腦）
-
-1. 用手機打開網址：
-   `https://y053731023-sys.github.io/magic.github.io/eyestest.html`
-2. **iPhone（Safari）**：點底部「分享」按鈕（方框＋向上箭頭）→ 點「**加入主畫面**」→ 名稱已預設為 **`EyeTest`** 與極簡黑白圖示 → 點「新增」。
-3. **Android（Chrome）**：長按視力表標題進後台 →「表演設定」→ 點「**安裝 App**」（或 Chrome 選單「安裝應用程式」）。
-4. 從桌面點開 `EyeTest` 即為**無網址列全螢幕 App**，且內建 Service Worker，**飛航模式／地下室無網路也能 100% 離線執行**。
-
-> 註：PWA 仍受限於瀏覽器沙盒，無法存取實體紅外線，請使用內建的前鏡頭近距感應、翻蓋、輕晃或藍牙遙控。
+本專案與根目錄 `../eyestest.html` 共用單一原始碼，支援 **iPhone 雙模式原生紅外線** 與 **跨 App 雙向跳轉（含系統「照片」App）**。
 
 ---
 
-## 方式二：原生 App（真正開啟 iPhone / Android「實體紅外線距離感應器」，零鏡頭綠點！）
+## 一、iPhone 原生 App 獨家功能
 
-本目錄（`eyestest-app/`）已內建 Capacitor 6 專案與原生紅外線外掛：
-- **iOS**：`native-plugins/ios/InfraredProximityPlugin.swift`（使用 `UIDevice.current.isProximityMonitoringEnabled`，完全不開鏡頭、無綠點）
-- **Android**：`native-plugins/android/InfraredProximityPlugin.java`（使用 `Sensor.TYPE_PROXIMITY`，完全不開鏡頭、無綠點、不黑屏、暗室也精準）
+### 1. 雙模式原生紅外線（後台「隔空感應」自由切換）
+- **實體近接紅外線（`UIDevice` Proximity）**：完全不開鏡頭、**零綠點**、暗室 100% 精準（手靠近時 iOS 系統會短暫黑屏約 0.1 秒再亮起，適合揮手一閃切換）。
+- **Face ID TrueDepth 紅外線測距（`AVDepthData`，iPhone X 以上）**：**螢幕完全不黑屏**、可自訂 `6–32 cm` 公分觸發距離、後台可即時看到公分數，暗室精準且不怕背景移動誤觸（右上角會有蘋果硬體綠點）。
+- 執行到最後一步時自動呼叫 `stop()` 關閉紅外線與觸控，交給觀眾檢查零破綻。
 
-執行到最後一步時，App 會自動呼叫 `InfraredProximity.stop()` 徹底關閉硬體紅外線與觸控，可安心交給觀眾檢查！
+### 2. 跨 App 跳轉（支援系統「照片」、備忘錄、捷徑與自訂 App）
+- **兩種跳轉方式**：
+  1. **排進表演流程**：在「流程編排」加入 **`跳轉 App`** 效果（例如排在最後一步，手一揮就結束表演並秒跳 iPhone 內建「照片」App）。
+  2. **隱蔽手勢隨時跳轉**：表演中或結束後，**雙指同時輕點螢幕**即可瞬間跳轉（不影響單指操作）。
+- **內建常用目標**：
+  - iPhone 照片：`photos-redirect://`
+  - iPhone 備忘錄：`mobilenotes://`
+  - iOS 捷徑：`shortcuts://run-shortcut?name=你的捷徑名稱`
+  - 任何其他自訂 App URL Scheme（例如 `myapp://`）
 
-### A. 雲端一鍵編譯（免本機裝 Xcode / Android Studio）
-1. 打開 GitHub 倉庫的 **Actions** 分頁。
-2. 點左側 **Build EyeTest Native App (iOS & Android)** → 點右上角 **Run workflow**。
-3. 編譯完成後在 **Artifacts** 區塊即可下載：
-   - **Android**：`EyeTest-Android-APK`（解壓縮後傳到手機直接安裝 `.apk`）。
-   - **iOS**：`EyeTest-iOS-Unsigned-IPA`（可用 AltStore / Sideloadly / 自己 Apple ID 簽章側載到 iPhone）。
+### 3. 從 iPhone「照片」App 隱形秒跳回 `EyeTest`（背面輕點設定）
+`EyeTest` 原生 App 已自動註冊 `eyetest://` 深度連結，支援以下指令：
+- `eyetest://` — 切回 EyeTest
+- `eyetest://start` — 切回 EyeTest 並**自動開始表演**
+- `eyetest://reset` — 切回並重置回初始畫面
+- `eyetest://backstage` — 切回並直接開後台
+- `eyetest://step/3` — 切回並直接顯示第 3 步
 
-### B. Mac 本機用 Xcode 直接安裝到自己的 iPhone（推薦）
+**強烈推薦設定（30 秒完成，從任何系統 App 敲手機背面兩下秒回 EyeTest）：**
+1. 打開 iPhone 內建「**捷徑**」App → 新增捷徑 → 加入動作「**打開 URL**」→ 填入 `eyetest://start` → 命名為 `回視力表`。
+2. 打開 iPhone「**設定**」→「**輔助使用**」→「**觸控**」→「**背面輕點**」→「**點兩下**」→ 選擇剛剛建好的 `回視力表`。
+3. 表演跳進「照片」App 後，手指輕敲手機背面兩下就能無痕瞬間跳回 `EyeTest`！
+
+---
+
+## 二、如何安裝到你的 iPhone
+
+### 方式 A：Mac + Xcode 直接裝到自己的 iPhone（免費 Apple ID 即可，最穩）
 ```bash
 cd eyestest-app
 npm install
 npm run setup:ios
 npm run open:ios
 ```
-在 Xcode 中：
-1. 點左側 `App` → `Signing & Capabilities` → 選擇你的個人 Apple ID（免費帳號即可，不需年費）。
-2. 插上 iPhone，按左上角 ▶ 編譯安裝，桌面就會出現極簡黑白圖示的 **`EyeTest`** 原生 App！
-3. 打開 App 後長按標題 1.2 秒進後台 →「隔空感應」→ 會自動顯示 **「硬體紅外線已就緒」**！
+1. 在 Xcode 點左側 `App` → `Signing & Capabilities` → `Team` 選擇你的個人 Apple ID。
+2. 插上 iPhone，按左上角 ▶ 編譯安裝，桌面就會出現極簡黑白圖示的 **`EyeTest`** 原生 App。
+3. 第一次開啟若跳出「未受信任的開發者」，到 iPhone「設定 → 一般 → VPN 與裝置管理」點信任即可。
 
-### C. 本機用 Android Studio 編譯
-```bash
-cd eyestest-app
-npm install
-npm run setup:android
-npm run open:android
-```
+### 方式 B：沒有 Mac？用 GitHub Actions 雲端編譯 `.ipa`（搭配 AltStore / Sideloadly 側載）
+1. 打開 GitHub 倉庫的 **Actions** 分頁 → 點左側 **Build EyeTest Native App (iOS & Android)** → 點 **Run workflow**（可選 `ios` / `android` / `both`）。
+2. 完成後於 **Artifacts** 下載 `EyeTest-iOS-Unsigned-IPA`（或 `EyeTest-Android-APK`）。
+3. iPhone 使用 Windows/Mac 電腦上的 **Sideloadly** 或 **AltStore** 簽章安裝 `.ipa` 至手機。
+
+### 方式 C：免電腦 10 秒安裝 PWA（不含原生紅外線，使用前鏡頭／翻蓋／輕晃）
+用 iPhone Safari 打開 `https://y053731023-sys.github.io/magic.github.io/eyestest.html` → 點分享 →「加入主畫面」。
