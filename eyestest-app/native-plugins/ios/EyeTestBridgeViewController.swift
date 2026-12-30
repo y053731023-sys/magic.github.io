@@ -10,11 +10,11 @@ open class EyeTestBridgeViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(WatchBridgePlugin())
     }
 
-    override var supportedInterfaceOrientations: UIInterfaceOrientationMask {
+    override open var supportedInterfaceOrientations: UIInterfaceOrientationMask {
         return .portrait
     }
 
-    override var prefersStatusBarHidden: Bool {
+    override open var prefersStatusBarHidden: Bool {
         return false
     }
 }
