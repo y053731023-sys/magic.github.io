@@ -1211,7 +1211,7 @@
 
         <nav class="panel-tabs" role="tablist">
             <button class="tab-btn active" data-tab="tab-sequence" role="tab" aria-selected="true">流程編排</button>
-            <button class="tab-btn" data-tab="tab-sensors" role="tab" aria-selected="false">隔空感應</button>
+            <button class="tab-btn" data-tab="tab-sensors" role="tab" aria-selected="false">感應／藍牙</button>
             <button class="tab-btn" data-tab="tab-settings" role="tab" aria-selected="false">表演設定</button>
         </nav>
 
@@ -1266,8 +1266,62 @@
                 </div>
             </div>
 
-            <!-- Tab 2: 隔空感應 -->
+            <!-- Tab 2: 感應／藍牙 -->
             <div id="tab-sensors" class="tab-pane">
+                <div class="card-box" id="bluetooth-card">
+                    <div class="setting-row">
+                        <div class="setting-meta">
+                            <div class="setting-title">
+                                藍牙無線遙控（通吃模式）
+                                <span id="bt-badge" class="badge green">已啟用</span>
+                            </div>
+                            <div class="setting-desc" id="bt-desc">支援藍牙自拍器（原生 App 攔截音量鍵不顯音量條）、抖音翻頁戒指、簡報筆與藍牙鍵盤。</div>
+                        </div>
+                        <label class="switch">
+                            <input type="checkbox" id="toggle-bt" checked>
+                            <span class="slider-track"></span>
+                        </label>
+                    </div>
+
+                    <div id="bt-controls">
+                        <div class="meter-box" style="margin-top:8px;">
+                            <div class="meter-head" style="margin-bottom:6px;">
+                                <span>按鍵學習與實測</span>
+                                <span id="bt-last-key" class="badge gray">按下藍牙鍵測試</span>
+                            </div>
+                            <div style="display:flex; flex-direction:column; gap:7px;">
+                                <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                                    <span style="font-size:11px; color:#374151; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+                                        <b>下一步：</b><span id="bt-next-label">音量＋ / 右 / 下 / 空白 / Enter</span>
+                                    </span>
+                                    <button type="button" id="btn-learn-next" class="link-btn blue">學習按鍵</button>
+                                </div>
+                                <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                                    <span style="font-size:11px; color:#374151; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+                                        <b>上一步：</b><span id="bt-prev-label">音量－ / 左 / 上 / PageUp</span>
+                                    </span>
+                                    <button type="button" id="btn-learn-prev" class="link-btn gray">學習按鍵</button>
+                                </div>
+                                <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding-top:4px; border-top:1px dashed #e5e7eb;">
+                                    <span style="font-size:10px; color:#6b7280;">點「學習按鍵」後直接按一下遙控器即自動記住</span>
+                                    <button type="button" id="btn-bt-reset" class="link-btn red">恢復預設</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="setting-row" style="padding-top:10px;">
+                            <div class="setting-meta">
+                                <div class="setting-title">翻頁戒指滑動相容（抖音戒指專用）</div>
+                                <div class="setting-desc">部分藍牙戒指會模擬滑動螢幕：上滑／左滑＝下一步，下滑／右滑＝上一步。</div>
+                            </div>
+                            <label class="switch">
+                                <input type="checkbox" id="toggle-bt-swipe" checked>
+                                <span class="slider-track"></span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
                 <div class="info-banner">
                     <b>關於手機紅外線：</b>iOS Safari 與 Android Chrome 基於隱私規範已封鎖網頁直接讀取實體紅外線距離感應器。本頁在<b>網頁版</b>提供前鏡頭光感／翻蓋／輕晃；若編譯為 <b>EyeTest iPhone 原生 App</b>，會自動解鎖<b>實體近接紅外線（無綠點）</b>與 <b>TrueDepth 紅外線測距（不黑屏）</b>！
                 </div>
@@ -1607,6 +1661,9 @@
             const STORAGE_SEQ_KEY = 'magic_eye_seq_final';
             const STORAGE_CFG_KEY = 'magic_eye_cfg_v5';
 
+            const DEFAULT_BT_NEXT_KEYS = ['VolumeUp', 'AudioVolumeUp', 'ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter', 'MediaTrackNext', 'MediaPlayPause', 'Camera'];
+            const DEFAULT_BT_PREV_KEYS = ['VolumeDown', 'AudioVolumeDown', 'ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace', 'MediaTrackPrevious'];
+
             const DEFAULT_SETTINGS = {
                 touchEnabled: true,
                 instantMode: false,
@@ -1615,6 +1672,10 @@
                 showStealth: true,
                 vibrateEnabled: true,
                 customText: '沒近視',
+                btEnabled: true,
+                btSwipeEnabled: true,
+                btNextKeys: [...DEFAULT_BT_NEXT_KEYS],
+                btPrevKeys: [...DEFAULT_BT_PREV_KEYS],
                 nativeIrEnabled: true,
                 nativeIrMode: 'proximity',   // 'proximity'（無綠點） | 'truedepth'（不黑屏）
                 nativeIrTiming: 'onNear',    // 'onNear' | 'onFar'
@@ -1664,7 +1725,15 @@
             const sensorStatusDot = document.getElementById('sensor-status-dot');
             const sensorStatusText = document.getElementById('sensor-status-text');
 
-            // 感應器 DOM
+            // 感應器與藍牙 DOM
+            const btBadge = document.getElementById('bt-badge');
+            const btDesc = document.getElementById('bt-desc');
+            const btControls = document.getElementById('bt-controls');
+            const btLastKeyEl = document.getElementById('bt-last-key');
+            const btNextLabelEl = document.getElementById('bt-next-label');
+            const btPrevLabelEl = document.getElementById('bt-prev-label');
+            const btnLearnNext = document.getElementById('btn-learn-next');
+            const btnLearnPrev = document.getElementById('btn-learn-prev');
             const sensorVideo = document.getElementById('sensor-video');
             const sensorCanvas = document.getElementById('sensor-canvas');
             const sensorCtx = sensorCanvas.getContext('2d', { willReadFrequently: true });
@@ -2003,6 +2072,7 @@
                 zoneLeft.classList.add('hidden');
                 zoneRight.classList.add('hidden');
                 stealthIndicator.classList.add('hidden');
+                stopBluetoothNative();
                 stopNativeIr();
                 stopOpticalSensor();
                 pauseMotionListeners();
@@ -2013,8 +2083,12 @@
             function advanceStep(delta, source) {
                 if (!magicMode || customSequence.length === 0) return false;
 
-                // 感應器共用冷卻防連觸（手動觸控不限制冷卻以便即時補救）
-                if (source !== 'touch' && source !== 'keyboard') {
+                // 藍牙遙控按鍵採短防抖（180ms）確保連按順手；光學／動作感應採完整冷卻時間
+                if (source === 'bluetooth') {
+                    const now = performance.now();
+                    if (now - lastTriggerAt < 180) return false;
+                    lastTriggerAt = now;
+                } else if (source !== 'touch' && source !== 'keyboard') {
                     const now = performance.now();
                     if (now - lastTriggerAt < settings.cooldownMs) return false;
                     lastTriggerAt = now;
@@ -2306,6 +2380,8 @@
                 document.getElementById('toggle-acuity').checked = settings.showAcuity;
                 document.getElementById('toggle-stealth').checked = settings.showStealth;
                 document.getElementById('toggle-vibrate').checked = settings.vibrateEnabled;
+                document.getElementById('toggle-bt').checked = settings.btEnabled;
+                document.getElementById('toggle-bt-swipe').checked = settings.btSwipeEnabled;
                 document.getElementById('toggle-native-ir').checked = settings.nativeIrEnabled;
                 document.getElementById('toggle-jump-gesture').checked = settings.jumpGestureEnabled;
                 document.getElementById('toggle-optical').checked = settings.opticalEnabled;
@@ -2313,6 +2389,13 @@
                 document.getElementById('toggle-shake').checked = settings.shakeEnabled;
                 inputCustomText.value = settings.customText;
                 inputJumpUrl.value = settings.jumpTargetUrl;
+
+                btControls.classList.toggle('hidden', !settings.btEnabled);
+                btBadge.className = settings.btEnabled ? 'badge green' : 'badge gray';
+                btBadge.textContent = settings.btEnabled
+                    ? (capacitorBtPlugin ? '原生音量鍵＋按鍵就緒' : '按鍵＋滑動就緒')
+                    : '未啟用';
+                updateBluetoothKeyLabels();
 
                 body.classList.toggle('instant-mode', settings.instantMode);
                 body.classList.toggle('hide-acuity', !settings.showAcuity);
@@ -2557,6 +2640,148 @@
                 try {
                     window.location.href = targetUrl;
                 } catch (_) {}
+            }
+
+            // ===== 7C. 藍牙無線遙控引擎（自拍器音量鍵＋翻頁戒指按鍵／滑動＋按鍵學習） =====
+            let capacitorBtPlugin = null;
+            let capacitorBtListener = null;
+            let btNativeActive = false;
+            let btLearningTarget = null; // null | 'next' | 'prev'
+
+            const KEY_DISPLAY_MAP = {
+                'VolumeUp': '音量＋',
+                'AudioVolumeUp': '音量＋',
+                'VolumeDown': '音量－',
+                'AudioVolumeDown': '音量－',
+                'ArrowRight': '右鍵',
+                'ArrowLeft': '左鍵',
+                'ArrowDown': '下鍵',
+                'ArrowUp': '上鍵',
+                'PageDown': 'PageDown',
+                'PageUp': 'PageUp',
+                ' ': '空白鍵',
+                'Enter': 'Enter',
+                'Backspace': '返回鍵',
+                'MediaTrackNext': '下一首',
+                'MediaTrackPrevious': '上一首',
+                'MediaPlayPause': '播放/暫停',
+                'Camera': '拍照鍵'
+            };
+
+            function formatKeyLabel(key) {
+                return KEY_DISPLAY_MAP[key] || key;
+            }
+
+            function summarizeKeys(list) {
+                if (!Array.isArray(list) || list.length === 0) return '尚未設定';
+                const unique = [];
+                list.forEach(k => {
+                    const label = formatKeyLabel(k);
+                    if (!unique.includes(label)) unique.push(label);
+                });
+                return unique.slice(0, 5).join(' / ') + (unique.length > 5 ? ` 等 ${unique.length} 鍵` : '');
+            }
+
+            function updateBluetoothKeyLabels() {
+                btNextLabelEl.textContent = summarizeKeys(settings.btNextKeys);
+                btPrevLabelEl.textContent = summarizeKeys(settings.btPrevKeys);
+                btnLearnNext.textContent = btLearningTarget === 'next' ? '等待按鍵…' : '學習按鍵';
+                btnLearnNext.className = 'link-btn ' + (btLearningTarget === 'next' ? 'red' : 'blue');
+                btnLearnPrev.textContent = btLearningTarget === 'prev' ? '等待按鍵…' : '學習按鍵';
+                btnLearnPrev.className = 'link-btn ' + (btLearningTarget === 'prev' ? 'red' : 'gray');
+            }
+
+            async function startBluetoothNative() {
+                if (!capacitorBtPlugin) return false;
+                try {
+                    if (!capacitorBtListener && typeof capacitorBtPlugin.addListener === 'function') {
+                        capacitorBtListener = await capacitorBtPlugin.addListener('remoteKey', (data) => {
+                            if (data && data.key) handleRemoteKeyInput(data.key, data.source || 'native-bt');
+                        });
+                    }
+                    await capacitorBtPlugin.start();
+                    btNativeActive = true;
+                    return true;
+                } catch (_) {
+                    return false;
+                }
+            }
+
+            async function stopBluetoothNative() {
+                if (!capacitorBtPlugin || !btNativeActive) return;
+                try { await capacitorBtPlugin.stop(); } catch (_) {}
+                btNativeActive = false;
+            }
+
+            async function initBluetoothRemoteBridge() {
+                const plugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.BluetoothRemote;
+                if (plugin) {
+                    try {
+                        const info = await plugin.isAvailable();
+                        if (info && info.available) {
+                            capacitorBtPlugin = plugin;
+                            btDesc.textContent = '已連接原生藍牙音量鍵攔截（iPhone／Android 按藍牙自拍器不顯音量條），同時支援翻頁戒指與簡報筆。';
+                            applySettingsToUI();
+                            return;
+                        }
+                    } catch (_) {}
+                }
+                btDesc.textContent = '網頁版支援藍牙翻頁戒指（按鍵／滑動）、簡報筆與藍牙鍵盤；若使用「音量鍵自拍器」請編譯原生 App。';
+            }
+
+            function handleRemoteKeyInput(key, source) {
+                if (!key) return;
+                const label = formatKeyLabel(key);
+
+                // 1) 若正在後台「學習按鍵」模式：直接記住這顆按鍵
+                if (btLearningTarget) {
+                    const target = btLearningTarget;
+                    if (!Array.isArray(settings.btNextKeys)) settings.btNextKeys = [...DEFAULT_BT_NEXT_KEYS];
+                    if (!Array.isArray(settings.btPrevKeys)) settings.btPrevKeys = [...DEFAULT_BT_PREV_KEYS];
+
+                    if (target === 'next') {
+                        settings.btPrevKeys = settings.btPrevKeys.filter(k => k !== key);
+                        if (!settings.btNextKeys.includes(key)) settings.btNextKeys.unshift(key);
+                        btLastKeyEl.className = 'badge green';
+                        btLastKeyEl.textContent = `已學到下一步：${label}`;
+                    } else {
+                        settings.btNextKeys = settings.btNextKeys.filter(k => k !== key);
+                        if (!settings.btPrevKeys.includes(key)) settings.btPrevKeys.unshift(key);
+                        btLastKeyEl.className = 'badge green';
+                        btLastKeyEl.textContent = `已學到上一步：${label}`;
+                    }
+
+                    btLearningTarget = null;
+                    if (!magicMode) stopBluetoothNative();
+                    updateBluetoothKeyLabels();
+                    saveState();
+                    if (settings.vibrateEnabled && navigator.vibrate) {
+                        try { navigator.vibrate(25); } catch (_) {}
+                    }
+                    return;
+                }
+
+                // 2) 後台開啟時：即時顯示剛按下的藍牙鍵測試回饋
+                if (!controlPanel.classList.contains('hidden')) {
+                    const isNext = Array.isArray(settings.btNextKeys) && settings.btNextKeys.includes(key);
+                    const isPrev = Array.isArray(settings.btPrevKeys) && settings.btPrevKeys.includes(key);
+                    btLastKeyEl.className = (isNext || isPrev) ? 'badge green' : 'badge amber';
+                    btLastKeyEl.textContent = isNext
+                        ? `收到：${label}（下一步）`
+                        : isPrev
+                            ? `收到：${label}（上一步）`
+                            : `收到未綁定鍵：${label}`;
+                    return;
+                }
+
+                // 3) 表演模式：依設定執行下一步／上一步（抵達終點後 magicMode=false 自動鎖定！）
+                if (!magicMode || !settings.btEnabled) return;
+
+                if (Array.isArray(settings.btNextKeys) && settings.btNextKeys.includes(key)) {
+                    advanceStep(1, 'bluetooth');
+                } else if (Array.isArray(settings.btPrevKeys) && settings.btPrevKeys.includes(key)) {
+                    advanceStep(-1, 'bluetooth');
+                }
             }
 
             function handleDeepLinkUrl(urlStr) {
@@ -2995,12 +3220,14 @@
             function openBackstage() {
                 magicMode = false;
                 editingIndex = -1;
+                btLearningTarget = null;
                 zoneLeft.classList.add('hidden');
                 zoneRight.classList.add('hidden');
                 stealthIndicator.classList.add('hidden');
                 panelBackdrop.classList.remove('hidden');
                 controlPanel.classList.remove('hidden');
                 firstHint.classList.add('hidden');
+                stopBluetoothNative();
                 stopNativeIr();
                 releaseWakeLock();
                 applySettingsToUI();
@@ -3008,6 +3235,8 @@
             }
 
             function closeBackstageOnly() {
+                btLearningTarget = null;
+                stopBluetoothNative();
                 panelBackdrop.classList.add('hidden');
                 controlPanel.classList.add('hidden');
                 editingIndex = -1;
@@ -3017,9 +3246,13 @@
                 if (customSequence.length === 0) return;
 
                 const singleStepLocked = !settings.loopSequence && customSequence.length === 1;
+                btLearningTarget = null;
 
-                // 若超過 1 步或有開啟循環，趁使用者點擊啟動已勾選的感應器
+                // 若超過 1 步或有開啟循環，趁使用者點擊啟動已勾選的感應器與藍牙音量鍵攔截
                 if (!singleStepLocked) {
+                    if (capacitorBtPlugin && settings.btEnabled) {
+                        await startBluetoothNative();
+                    }
                     if (capacitorIrPlugin && settings.nativeIrEnabled) {
                         await startNativeIr();
                     }
@@ -3101,28 +3334,78 @@
             window.addEventListener('touchcancel', cancelTitlePress);
             mainTitle.addEventListener('contextmenu', e => e.preventDefault());
 
-            // 隱蔽觸控區（使用 pointerdown 避免 touch + mouse 雙重觸發）
-            zoneRight.addEventListener('pointerdown', (e) => {
-                e.preventDefault();
-                if (magicMode && settings.touchEnabled) advanceStep(1, 'touch');
-            });
-            zoneLeft.addEventListener('pointerdown', (e) => {
-                e.preventDefault();
-                if (magicMode && settings.touchEnabled) advanceStep(-1, 'touch');
-            });
+            // 隱蔽觸控區＋藍牙抖音翻頁戒指滑動相容（避免滑動與點擊雙重觸發）
+            let stagePointerStart = null;
 
-            // 鍵盤 / 藍牙自拍器 / 簡報筆支援
-            window.addEventListener('keydown', (e) => {
-                if (document.activeElement === inputCustomText) return;
+            function onStagePointerDown(e, zoneDir) {
                 if (!magicMode) return;
-                if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'].includes(e.key)) {
-                    e.preventDefault();
-                    advanceStep(1, 'keyboard');
-                } else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].includes(e.key)) {
-                    e.preventDefault();
-                    advanceStep(-1, 'keyboard');
-                } else if (e.key === 'Escape') {
+                if (e.isPrimary === false) {
+                    stagePointerStart = null;
+                    return;
+                }
+                stagePointerStart = { x: e.clientX, y: e.clientY, dir: zoneDir, at: performance.now() };
+            }
+
+            function onStagePointerUp(e) {
+                if (!magicMode || !stagePointerStart) return;
+                const start = stagePointerStart;
+                stagePointerStart = null;
+
+                // 若剛觸發雙指跳轉手勢，忽略單指抬起
+                if (performance.now() - twoFingerJumpLock < 500) return;
+
+                const dx = e.clientX - start.x;
+                const dy = e.clientY - start.y;
+                const dist = Math.hypot(dx, dy);
+
+                // 1) 藍牙翻頁戒指模擬滑動（上滑／左滑＝下一步，下滑／右滑＝上一步）
+                if (settings.btEnabled && settings.btSwipeEnabled && dist >= 42) {
+                    const isVertical = Math.abs(dy) >= Math.abs(dx);
+                    const delta = isVertical ? (dy < 0 ? 1 : -1) : (dx < 0 ? 1 : -1);
+                    advanceStep(delta, 'bluetooth');
+                    return;
+                }
+
+                // 2) 一般單指點擊觸控區（僅在開啟觸控切換且位移 < 20px 時觸發）
+                if (settings.touchEnabled && dist < 20 && start.dir) {
+                    advanceStep(start.dir === 'right' ? 1 : -1, 'touch');
+                }
+            }
+
+            zoneRight.addEventListener('pointerdown', (e) => { e.preventDefault(); onStagePointerDown(e, 'right'); });
+            zoneLeft.addEventListener('pointerdown', (e) => { e.preventDefault(); onStagePointerDown(e, 'left'); });
+            // 即使關閉觸控切步，若開啟翻頁戒指滑動相容，仍可於主舞台接收戒指模擬滑動
+            stage.addEventListener('pointerdown', (e) => {
+                if (!magicMode || settings.touchEnabled || !settings.btEnabled || !settings.btSwipeEnabled) return;
+                if (e.target && e.target.closest('#main-title')) return;
+                onStagePointerDown(e, null);
+            });
+            window.addEventListener('pointerup', onStagePointerUp);
+            window.addEventListener('pointercancel', () => { stagePointerStart = null; });
+
+            // 鍵盤 / 藍牙翻頁戒指 / 簡報筆 / 按鍵學習統一入口
+            window.addEventListener('keydown', (e) => {
+                const activeEl = document.activeElement;
+                if (activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA')) return;
+
+                if (e.key === 'Escape' && magicMode && !btLearningTarget) {
                     openBackstage();
+                    return;
+                }
+
+                if (btLearningTarget || !controlPanel.classList.contains('hidden')) {
+                    if (btLearningTarget) e.preventDefault();
+                    handleRemoteKeyInput(e.key, 'keyboard');
+                    return;
+                }
+
+                if (magicMode && settings.btEnabled) {
+                    const isMapped = (Array.isArray(settings.btNextKeys) && settings.btNextKeys.includes(e.key)) ||
+                        (Array.isArray(settings.btPrevKeys) && settings.btPrevKeys.includes(e.key));
+                    if (isMapped) {
+                        e.preventDefault();
+                        handleRemoteKeyInput(e.key, 'keyboard');
+                    }
                 }
             });
 
@@ -3502,6 +3785,57 @@
                 btnPwaInstall.classList.add('hidden');
             });
 
+            // 藍牙無線遙控設定與按鍵學習按鈕
+            document.getElementById('toggle-bt').addEventListener('change', (e) => {
+                settings.btEnabled = e.target.checked;
+                if (!settings.btEnabled) {
+                    btLearningTarget = null;
+                    stopBluetoothNative();
+                }
+                applySettingsToUI();
+                saveState();
+            });
+
+            document.getElementById('toggle-bt-swipe').addEventListener('change', (e) => {
+                settings.btSwipeEnabled = e.target.checked;
+                saveState();
+            });
+
+            btnLearnNext.addEventListener('click', async () => {
+                btLearningTarget = (btLearningTarget === 'next') ? null : 'next';
+                if (btLearningTarget) {
+                    btLastKeyEl.className = 'badge amber';
+                    btLastKeyEl.textContent = '請按下藍牙「下一步」按鍵…';
+                    await startBluetoothNative();
+                } else {
+                    if (!magicMode) stopBluetoothNative();
+                }
+                updateBluetoothKeyLabels();
+            });
+
+            btnLearnPrev.addEventListener('click', async () => {
+                btLearningTarget = (btLearningTarget === 'prev') ? null : 'prev';
+                if (btLearningTarget) {
+                    btLastKeyEl.className = 'badge amber';
+                    btLastKeyEl.textContent = '請按下藍牙「上一步」按鍵…';
+                    await startBluetoothNative();
+                } else {
+                    if (!magicMode) stopBluetoothNative();
+                }
+                updateBluetoothKeyLabels();
+            });
+
+            document.getElementById('btn-bt-reset').addEventListener('click', () => {
+                btLearningTarget = null;
+                if (!magicMode) stopBluetoothNative();
+                settings.btNextKeys = [...DEFAULT_BT_NEXT_KEYS];
+                settings.btPrevKeys = [...DEFAULT_BT_PREV_KEYS];
+                btLastKeyEl.className = 'badge gray';
+                btLastKeyEl.textContent = '已恢復預設按鍵';
+                updateBluetoothKeyLabels();
+                saveState();
+            });
+
             document.getElementById('btn-enter-magic').addEventListener('click', enterMagicMode);
             document.getElementById('btn-close-panel').addEventListener('click', closeBackstageOnly);
             panelBackdrop.addEventListener('click', closeBackstageOnly);
@@ -3512,6 +3846,7 @@
             initAppModeStatus();
             initNativeProximityIfSupported();
             initAppSwitcherBridge();
+            initBluetoothRemoteBridge();
             updateVisuals();
         })();
     </script>

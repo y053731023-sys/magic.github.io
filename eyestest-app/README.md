@@ -16,12 +16,18 @@
   1. **排進表演流程**：在「流程編排」加入 **`跳轉 App`** 效果（例如排在最後一步，手一揮就結束表演並秒跳 iPhone 內建「照片」App）。
   2. **隱蔽手勢隨時跳轉**：表演中或結束後，**雙指同時輕點螢幕**即可瞬間跳轉（不影響單指操作）。
 - **內建常用目標**：
-  - iPhone 照片：`photos-redirect://`
+  - iPhone 照片／Android 相簿：`photos-redirect://`（Android 自動嘗試 Google 相簿／三星相簿／系統相簿）
   - iPhone 備忘錄：`mobilenotes://`
   - iOS 捷徑：`shortcuts://run-shortcut?name=你的捷徑名稱`
+  - Android 任意 App：`pkg:套件名稱`（例如 `pkg:com.google.android.calculator`）
   - 任何其他自訂 App URL Scheme（例如 `myapp://`）
 
-### 3. 從 iPhone「照片」App 隱形秒跳回 `EyeTest`（背面輕點設定）
+### 3. 藍牙無線遙控（通吃模式：自拍器＋翻頁戒指＋簡報筆＋按鍵學習）
+- **藍牙自拍器（音量鍵遙控器）**：在 iOS／Android 原生 App 內自動攔截 `VolumeUp`／`VolumeDown` 並**隱藏系統音量條**，無限次觸發；結束鎖定或回到後台時自動恢復正常音量鍵。
+- **抖音藍牙翻頁戒指／簡報筆／藍牙鍵盤**：網頁版與原生 App 皆直接支援，內建**「翻頁戒指滑動相容」**（上滑／左滑＝下一步，下滑／右滑＝上一步）。
+- **按鍵學習模式（Key Learn）**：在後台「感應／藍牙」點一下「學習按鍵」，按一下手上的藍牙裝置即自動記住對應按鍵。
+
+### 4. 從 iPhone「照片」App 隱形秒跳回 `EyeTest`（背面輕點設定）
 `EyeTest` 原生 App 已自動註冊 `eyetest://` 深度連結，支援以下指令：
 - `eyetest://` — 切回 EyeTest
 - `eyetest://start` — 切回 EyeTest 並**自動開始表演**

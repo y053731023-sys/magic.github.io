@@ -24,17 +24,18 @@ function setupAndroid() {
         throw new Error(`找不到 Android 目錄：${pkgDir}（請先執行 npx cap add android）`);
     }
 
-    // 1. 複製純 Java 實體紅外線與跨 App 跳轉外掛
-    for (const file of ['InfraredProximityPlugin.java', 'AppSwitcherPlugin.java']) {
+    // 1. 複製純 Java 實體紅外線、跨 App 跳轉與藍牙遙控攔截外掛
+    for (const file of ['InfraredProximityPlugin.java', 'AppSwitcherPlugin.java', 'BluetoothRemotePlugin.java']) {
         const src = path.join(appRoot, 'native-plugins', 'android', file);
         fs.copyFileSync(src, path.join(pkgDir, file));
     }
 
-    // 2. 更新 MainActivity.java 自動註冊兩個原生外掛
+    // 2. 更新 MainActivity.java 自動註冊三個外掛並攔截硬體藍牙／音量按鍵
     const mainActivityPath = path.join(pkgDir, 'MainActivity.java');
     const mainActivityCode = `package com.eyetest.magic;
 
 import android.os.Bundle;
+import android.view.KeyEvent;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
@@ -42,7 +43,16 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(InfraredProximityPlugin.class);
         registerPlugin(AppSwitcherPlugin.class);
+        registerPlugin(BluetoothRemotePlugin.class);
         super.onCreate(savedInstanceState);
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (BluetoothRemotePlugin.handleHardwareKeyEvent(event)) {
+            return true;
+        }
+        return super.dispatchKeyEvent(event);
     }
 }
 `;
@@ -96,7 +106,7 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
-    console.log('[setup-native] Android 實體紅外線外掛、eyetest:// 跳轉與圖示設定完成！');
+    console.log('[setup-native] Android 實體紅外線、藍牙遙控攔截、跨 App 跳轉與圖示設定完成！');
 }
 
 function setupIOS() {
@@ -105,10 +115,11 @@ function setupIOS() {
         throw new Error(`找不到 iOS 目錄：${iosAppDir}（請先執行 npx cap add ios）`);
     }
 
-    // 1. 複製 Swift 雙紅外線外掛、跨 App 跳轉外掛與自訂 BridgeViewController
+    // 1. 複製 Swift 雙紅外線、跨 App 跳轉、藍牙遙控外掛與 BridgeViewController
     const swiftFiles = [
         'InfraredProximityPlugin.swift',
         'AppSwitcherPlugin.swift',
+        'BluetoothRemotePlugin.swift',
         'EyeTestBridgeViewController.swift'
     ];
     for (const file of swiftFiles) {
@@ -192,7 +203,7 @@ function setupIOS() {
         }
     }
 
-    // 5. 注入 3 個 Swift 檔案至 Xcode project.pbxproj（免手動拉檔）
+    // 5. 注入 4 個 Swift 檔案至 Xcode project.pbxproj（免手動拉檔）
     const pbxPath = path.join(appRoot, 'ios', 'App', 'App.xcodeproj', 'project.pbxproj');
     if (fs.existsSync(pbxPath)) {
         let pbx = fs.readFileSync(pbxPath, 'utf8');
@@ -211,6 +222,11 @@ function setupIOS() {
                 name: 'AppSwitcherPlugin.swift',
                 fileRefId: 'E7E500010000000000000003',
                 buildFileId: 'E7E500020000000000000003'
+            },
+            {
+                name: 'BluetoothRemotePlugin.swift',
+                fileRefId: 'E7E500010000000000000004',
+                buildFileId: 'E7E500020000000000000004'
             }
         ];
 
@@ -243,5 +259,5 @@ function setupIOS() {
         fs.copyFileSync(iconSrc, iconDst);
     }
 
-    console.log('[setup-native] iOS 雙紅外線外掛、跨 App 跳轉（eyetest://）、Info.plist 與 AppIcon 設定完成！');
+    console.log('[setup-native] iOS 雙紅外線、藍牙遙控攔截、跨 App 跳轉（eyetest://）與 AppIcon 設定完成！');
 }
