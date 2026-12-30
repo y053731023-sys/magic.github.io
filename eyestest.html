@@ -268,6 +268,28 @@
             transform: scale(0.32) translateY(-10%);
         }
 
+        /* 超級混亂歪七扭八動態效果 */
+        @keyframes chaos-wobble {
+            0%   { transform: translate(0px, 0px) rotate(0deg); }
+            25%  { transform: translate(4px, -5px) rotate(4deg); }
+            50%  { transform: translate(-5px, 4px) rotate(-5deg); }
+            75%  { transform: translate(3px, 5px) rotate(3deg); }
+            100% { transform: translate(0px, 0px) rotate(0deg); }
+        }
+
+        .chaos-active .e-cell {
+            animation: chaos-wobble var(--chaos-dur, 2.2s) ease-in-out infinite;
+            animation-delay: var(--chaos-delay, 0s);
+        }
+
+        .chaos-active .chart-viewport {
+            overflow: visible;
+        }
+
+        .chaos-active #chart-container {
+            transform: rotate(-2.5deg) skewX(3deg);
+        }
+
         /* 全面炫彩視界（改用 CSS mask-image，100% 解決 iOS Safari SVG 漸層變黑問題） */
         @keyframes rainbow-flow {
             0% { background-position: 0% 50%; }
@@ -1593,10 +1615,13 @@
                         cell.className = 'e-cell';
                         cell.style.width = row.size;
                         cell.style.height = row.size;
+                        cell.style.setProperty('--chaos-dur', `${(1.6 + ((rowIndex * 3 + colIndex) % 5) * 0.35).toFixed(2)}s`);
+                        cell.style.setProperty('--chaos-delay', `${-((rowIndex * 0.37 + colIndex * 0.29)).toFixed(2)}s`);
 
                         const glyph = document.createElement('div');
                         glyph.className = 'e-glyph';
                         glyph.dataset.dir = dir;
+                        glyph.dataset.row = String(rowIndex);
                         glyph.style.setProperty('--rb-delay', `${-(rowIndex * 0.24 + colIndex * 0.16).toFixed(2)}s`);
                         glyph.innerHTML = createESvg();
                         glyph.style.transform = `rotate(${ROTATION_DEG[dir]}deg)`;
@@ -1618,44 +1643,87 @@
                 });
             }
 
-            function generateScrambleTransforms(otherCount, acuityCount, titleCharCount) {
+            // 10 種真正扭曲變形的怪異 E（波浪融化、鋸齒折斷、炸裂爪、斷裂錯位、香蕉駝背、S扭麻花、怪異喇叭、四齒異形、液態垂墜、崩塌積木）
+            const WARPED_E_PATHS = [
+                'M12 8 Q35 2 60 12 T96 18 L92 34 Q62 24 34 30 L30 44 Q58 38 88 52 L84 68 Q56 54 28 60 L26 76 Q58 84 94 74 L90 94 Q52 100 10 88 Q4 52 12 8 Z',
+                'M8 6 L96 18 L86 33 L28 24 L40 46 L94 38 L88 55 L34 62 L18 76 L92 92 L78 98 L4 84 L20 56 L6 32 Z',
+                'M16 14 L88 2 L96 20 L34 30 L32 45 L98 48 L92 64 L32 58 L36 74 L90 96 L74 100 L14 78 Q4 48 16 14 Z',
+                'M6 12 L26 8 L18 92 L2 88 Z M30 4 L96 16 L90 32 L26 20 Z M22 48 L88 36 L94 54 L28 64 Z M34 74 L98 88 L90 100 L26 88 Z',
+                'M32 6 Q68 10 96 26 L84 40 Q56 26 32 28 Q20 42 26 50 Q58 46 92 58 L84 72 Q54 62 28 66 Q32 78 44 82 Q70 84 96 76 L92 94 Q50 102 22 90 Q-2 56 32 6 Z',
+                'M18 4 L94 12 L88 28 L34 24 Q14 36 32 48 L98 42 L94 60 L38 64 Q56 76 34 82 L90 88 L82 100 L10 92 Q34 72 16 54 Q-4 32 18 4 Z',
+                'M6 4 L98 0 L92 34 L28 30 L26 48 L82 52 L78 62 L24 58 L22 78 L66 86 L62 96 L4 92 Z',
+                'M10 6 L92 14 L88 26 L28 22 L26 36 L96 32 L92 44 L26 48 L24 62 L88 68 L84 78 L24 74 L22 86 L94 82 L90 96 L6 94 Z',
+                'M8 10 Q50 0 94 14 Q98 30 82 28 Q50 20 26 28 L24 44 Q62 36 92 52 Q90 72 74 64 Q50 56 26 62 L26 78 Q60 72 96 86 Q90 102 72 94 Q40 88 8 96 Q2 52 8 10 Z',
+                'M4 16 L86 4 L92 22 L24 30 L32 42 L98 54 L90 70 L20 56 L12 72 L88 78 L84 98 L2 88 Z'
+            ];
+
+            function createWarpedESvg(shapeIdx) {
+                const path = WARPED_E_PATHS[shapeIdx % WARPED_E_PATHS.length];
+                return `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="${path}" fill="currentColor"/></svg>`;
+            }
+
+            function generateScrambleTransforms(otherEls, acuityCount, titleCharCount) {
                 const rand = (min, max) => min + Math.random() * (max - min);
                 const others = [];
-                for (let i = 0; i < otherCount; i++) {
-                    const r = rand(-210, 210);
-                    const tx = rand(-34, 34); // vw 單位，直接打破原本排隊金字塔結構
-                    const ty = rand(-15, 15); // dvh 單位，上下大幅四散重疊
-                    const skX = rand(-46, 46);
-                    const skY = rand(-38, 38);
-                    const sx = rand(0.32, 1.78);
-                    const sy = rand(0.32, 1.88);
-                    const op = rand(0.55, 1.0);
+
+                // 按原本所在排數決定爆炸散射區間：上排往下炸、下排往上衝、中排四面八方狂飛，徹底粉碎金字塔隊形且全部留在畫面內重疊！
+                const rowYBounds = [
+                    [6, 36],    // row 0 (unused for other)
+                    [-6, 38],   // row 1 往下衝入中下區
+                    [-16, 32],  // row 2 上下交錯
+                    [-26, 26],  // row 3 全場亂飛
+                    [-34, 20],  // row 4 往上衝入中上區
+                    [-44, 12],  // row 5 大幅上衝與巨 E 重疊
+                    [-52, 4]    // row 6 直接炸到畫面中上方
+                ];
+
+                otherEls.forEach((el, i) => {
+                    const rowIdx = Math.min(6, Math.max(1, parseInt(el.dataset.row || '3', 10)));
+                    const [minY, maxY] = rowYBounds[rowIdx];
+                    const tx = rand(-36, 36);
+                    const ty = rand(minY, maxY);
+                    const r = rand(-220, 220);
+                    const rx = rand(-52, 52);
+                    const ry = rand(-52, 52);
+                    const skX = rand(-48, 48);
+                    const skY = rand(-42, 42);
+                    // 刻意製造極端大小反差（小排突然變超大，大排縮扁拉長）
+                    const sizeBoost = rowIdx >= 5 ? rand(1.1, 2.65) : rowIdx >= 3 ? rand(0.65, 2.05) : rand(0.45, 1.45);
+                    const sx = sizeBoost * rand(0.55, 1.45);
+                    const sy = sizeBoost * rand(0.55, 1.45);
+                    const op = rand(0.68, 1.0);
+                    const shapeIdx = Math.floor(Math.random() * WARPED_E_PATHS.length);
                     others.push({
-                        transform: `translate(${tx.toFixed(1)}vw, ${ty.toFixed(1)}dvh) rotate(${r.toFixed(1)}deg) skew(${skX.toFixed(1)}deg, ${skY.toFixed(1)}deg) scale(${sx.toFixed(2)}, ${sy.toFixed(2)})`,
-                        opacity: op.toFixed(2)
+                        transform: `perspective(260px) translate(${tx.toFixed(1)}vw, ${ty.toFixed(1)}dvh) rotateX(${rx.toFixed(0)}deg) rotateY(${ry.toFixed(0)}deg) rotate(${r.toFixed(1)}deg) skew(${skX.toFixed(1)}deg, ${skY.toFixed(1)}deg) scale(${sx.toFixed(2)}, ${sy.toFixed(2)})`,
+                        opacity: op.toFixed(2),
+                        shapeIdx
                     });
-                }
+                });
 
-                // 最大的 E 也大幅歪斜、位移、拉扯變形
+                // 最上面的巨大 E 直接融化變形＋劇烈 3D 歪斜砸下來
                 const targetDir = Math.random() < 0.5 ? -1 : 1;
-                const target = `translate(${rand(-11, 11).toFixed(1)}vw, ${rand(-3.5, 4.5).toFixed(1)}dvh) rotate(${(targetDir * rand(28, 72)).toFixed(1)}deg) skew(${rand(-30, 30).toFixed(1)}deg, ${rand(-22, 22).toFixed(1)}deg) scale(${rand(0.68, 1.12).toFixed(2)}, ${rand(0.62, 1.18).toFixed(2)})`;
+                const targetShapeIdx = Math.floor(Math.random() * WARPED_E_PATHS.length);
+                const target = `perspective(280px) translate(${rand(-16, 16).toFixed(1)}vw, ${rand(4, 18).toFixed(1)}dvh) rotateX(${rand(-38, 38).toFixed(0)}deg) rotateY(${rand(-38, 38).toFixed(0)}deg) rotate(${(targetDir * rand(36, 128)).toFixed(1)}deg) skew(${rand(-36, 36).toFixed(1)}deg, ${rand(-28, 28).toFixed(1)}deg) scale(${rand(0.72, 1.22).toFixed(2)}, ${rand(0.58, 1.25).toFixed(2)})`;
 
-                // 兩側視力刻度全部歪掉亂飛
+                // 兩側 14 個視力刻度直接飛進視力表中間大亂鬥
                 const acuities = [];
                 for (let i = 0; i < acuityCount; i++) {
-                    acuities.push(`translateY(-50%) translate(${rand(-18, 18).toFixed(1)}px, ${rand(-26, 26).toFixed(1)}px) rotate(${rand(-140, 140).toFixed(1)}deg) skew(${rand(-32, 32).toFixed(1)}deg) scale(${rand(0.7, 1.45).toFixed(2)})`);
+                    const isLeft = i % 2 === 0;
+                    const flyX = isLeft ? rand(10, 44) : rand(-44, -10);
+                    acuities.push(`translateY(-50%) translate(${flyX.toFixed(1)}vw, ${rand(-22, 22).toFixed(1)}dvh) rotate(${rand(-180, 180).toFixed(1)}deg) skew(${rand(-40, 40).toFixed(1)}deg) scale(${rand(0.85, 2.1).toFixed(2)})`);
                 }
 
-                // 標題「標準對數視力表」逐字歪斜高低錯落
+                // 標題「標 準 對 數 視 力 表」像散落積木一樣倒塌亂飛
                 const titleChars = [];
                 for (let i = 0; i < titleCharCount; i++) {
-                    titleChars.push(`translate(${rand(-8, 8).toFixed(1)}px, ${rand(-12, 12).toFixed(1)}px) rotate(${rand(-36, 36).toFixed(1)}deg) skew(${rand(-22, 22).toFixed(1)}deg) scale(${rand(0.75, 1.25).toFixed(2)})`);
+                    titleChars.push(`translate(${rand(-16, 16).toFixed(1)}px, ${rand(-18, 28).toFixed(1)}px) rotate(${rand(-85, 85).toFixed(1)}deg) skew(${rand(-32, 32).toFixed(1)}deg) scale(${rand(0.68, 1.45).toFixed(2)}, ${rand(0.62, 1.5).toFixed(2)})`);
                 }
 
-                const ruleMain = `translateY(${rand(-5, 5).toFixed(1)}px) rotate(${rand(-5.5, 5.5).toFixed(1)}deg) skewX(${rand(-35, 35).toFixed(1)}deg)`;
-                const ruleSub = `translateY(${rand(-4, 6).toFixed(1)}px) rotate(${rand(-6.5, 6.5).toFixed(1)}deg) scaleX(${rand(0.78, 1.08).toFixed(2)})`;
+                // 雙層標題線斷裂交叉成 X 形
+                const ruleMain = `translate(${rand(-6, 6).toFixed(1)}vw, ${rand(4, 16).toFixed(1)}px) rotate(${rand(7, 15).toFixed(1)}deg) skewX(${rand(-45, 45).toFixed(1)}deg) scaleX(${rand(0.8, 1.15).toFixed(2)})`;
+                const ruleSub = `translate(${rand(-6, 6).toFixed(1)}vw, ${rand(-4, 14).toFixed(1)}px) rotate(${rand(-16, -8).toFixed(1)}deg) scaleY(2.2) scaleX(${rand(0.75, 1.1).toFixed(2)})`;
 
-                return { target, others, acuities, titleChars, ruleMain, ruleSub };
+                return { target, targetShapeIdx, others, acuities, titleChars, ruleMain, ruleSub };
             }
 
             function setTargetAsText(glyph, text) {
@@ -1678,8 +1746,8 @@
                 const titleLineMain = document.getElementById('title-line-main');
                 const titleLineSub = document.getElementById('title-line-sub');
 
-                // 重置所有狀態
-                stage.classList.remove('rainbow-active');
+                // 重置所有狀態（包含把變形 SVG 恢復成標準 5x5 E）
+                stage.classList.remove('rainbow-active', 'chaos-active');
                 headerContainer.className = 'chart-header';
                 chartContainer.className = '';
 
@@ -1689,14 +1757,19 @@
                 acuityEls.forEach(el => { el.style.transform = ''; });
 
                 if (targetE) {
-                    if (!targetE.querySelector('svg')) {
+                    if (targetE.dataset.warped === '1' || !targetE.querySelector('svg')) {
                         targetE.innerHTML = createESvg();
+                        delete targetE.dataset.warped;
                     }
                     targetE.style.transform = 'rotate(0deg)';
                     targetE.style.opacity = '1';
                 }
 
                 otherEs.forEach(el => {
+                    if (el.dataset.warped === '1') {
+                        el.innerHTML = createESvg();
+                        delete el.dataset.warped;
+                    }
                     const origDir = el.dataset.dir;
                     el.style.transform = `rotate(${ROTATION_DEG[origDir]}deg)`;
                     el.style.opacity = '1';
@@ -1723,10 +1796,13 @@
                 } else if (effId === 6) {
                     chartContainer.classList.add('fx-astigmatism');
                 } else if (effId === 7) {
+                    stage.classList.add('chaos-active');
                     if (!scrambleCache || reseedScramble || scrambleCache.others.length !== otherEs.length) {
-                        scrambleCache = generateScrambleTransforms(otherEs.length, acuityEls.length, titleChars.length);
+                        scrambleCache = generateScrambleTransforms(otherEs, acuityEls.length, titleChars.length);
                     }
                     otherEs.forEach((el, i) => {
+                        el.innerHTML = createWarpedESvg(scrambleCache.others[i].shapeIdx);
+                        el.dataset.warped = '1';
                         el.style.transform = scrambleCache.others[i].transform;
                         el.style.opacity = scrambleCache.others[i].opacity;
                     });
@@ -1738,7 +1814,11 @@
                     });
                     if (titleLineMain) titleLineMain.style.transform = scrambleCache.ruleMain;
                     if (titleLineSub) titleLineSub.style.transform = scrambleCache.ruleSub;
-                    if (targetE) targetE.style.transform = scrambleCache.target;
+                    if (targetE) {
+                        targetE.innerHTML = createWarpedESvg(scrambleCache.targetShapeIdx);
+                        targetE.dataset.warped = '1';
+                        targetE.style.transform = scrambleCache.target;
+                    }
                 } else if (effId === 8) {
                     chartContainer.classList.add('fx-zoom-huge');
                     headerContainer.classList.add('fx-header-zoom');
