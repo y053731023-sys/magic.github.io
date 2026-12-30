@@ -2104,8 +2104,8 @@
             function advanceStep(delta, source) {
                 if (!magicMode || customSequence.length === 0) return false;
 
-                // 藍牙遙控／Apple Watch 採短防抖（180ms）確保連按順手；光學／動作感應採完整冷卻時間
-                if (source === 'bluetooth' || source === 'watch') {
+                // 藍牙遙控／Apple Watch／捷徑深度連結採短防抖（180ms）確保連按順手；光學／動作感應採完整冷卻時間
+                if (source === 'bluetooth' || source === 'watch' || source === 'deeplink') {
                     const now = performance.now();
                     if (now - lastTriggerAt < 180) return false;
                     lastTriggerAt = now;
@@ -2886,6 +2886,10 @@
                 const pathPart = cleaned.replace('eyetest://', '').replace(/^\/+/, '');
                 if (pathPart.startsWith('start')) {
                     enterMagicMode();
+                } else if (pathPart.startsWith('next')) {
+                    if (magicMode && !performanceLocked) advanceStep(1, 'deeplink');
+                } else if (pathPart.startsWith('prev')) {
+                    if (magicMode && !performanceLocked) advanceStep(-1, 'deeplink');
                 } else if (pathPart.startsWith('backstage')) {
                     openBackstage();
                 } else if (pathPart.startsWith('reset')) {

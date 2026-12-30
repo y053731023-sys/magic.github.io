@@ -87,8 +87,9 @@ jobs:
             CODE_SIGN_IDENTITY="" \
             build
           mkdir -p Payload
-          cp -r build/Build/Products/Release-iphoneos/App.app Payload/EyeTest.app
-          zip -r EyeTest-unsigned.ipa Payload
+          cp -r build/Build/Products/Release-iphoneos/App.app Payload/App.app
+          zip -qry EyeTest-unsigned.ipa Payload
+          ls -lh EyeTest-unsigned.ipa
 
       - name: Upload EyeTest Unsigned iOS IPA
         uses: actions/upload-artifact@v4
