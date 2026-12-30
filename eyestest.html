@@ -247,12 +247,25 @@
 
         .fx-astigmatism {
             filter:
-                drop-shadow(9px 5px 1.2px rgba(11, 12, 14, 0.34))
-                drop-shadow(-5px -3px 1px rgba(11, 12, 14, 0.16));
+                drop-shadow(15px 8px 1.4px rgba(11, 12, 14, 0.42))
+                drop-shadow(-10px -5px 1.2px rgba(11, 12, 14, 0.24))
+                drop-shadow(24px 12px 2.5px rgba(11, 12, 14, 0.14));
         }
 
         .fx-astigmatism .row-items {
-            transform: skewX(-6deg) scale(1.03);
+            transform: skewX(-24deg) rotate(-5deg) scale(0.95);
+            transition: transform var(--chart-transition);
+        }
+
+        .fx-astigmatism .row-acuity {
+            transform: translateY(-50%) skewX(-22deg) rotate(-5deg);
+        }
+
+        .fx-header-astigmatism {
+            transform: skewX(-18deg) rotate(-4deg);
+            filter:
+                drop-shadow(10px 5px 1.2px rgba(11, 12, 14, 0.34))
+                drop-shadow(-7px -3px 1px rgba(11, 12, 14, 0.18));
         }
 
         .fx-zoom-huge {
@@ -1795,6 +1808,7 @@
                     chartContainer.classList.add('fx-blur-heavy');
                 } else if (effId === 6) {
                     chartContainer.classList.add('fx-astigmatism');
+                    headerContainer.classList.add('fx-header-astigmatism');
                 } else if (effId === 7) {
                     stage.classList.add('chaos-active');
                     if (!scrambleCache || reseedScramble || scrambleCache.others.length !== otherEs.length) {
